@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  <a href="https://junto.sandrini.cc"><img alt="Live" src="https://img.shields.io/badge/live-junto.sandrini.cc-bd3a27.svg"></a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-informational.svg"></a>
   <a href="https://www.typescriptlang.org/"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-3178c6.svg"></a>
   <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-087ea4.svg"></a>
@@ -187,7 +191,7 @@ Open Font License 1.1; license texts are in `public/fonts/licenses/`. See
 
 ## Roadmap
 
-- [ ] Cloudflare deployment at `junto.sandrini.cc`
+- [x] Cloudflare deployment at `junto.sandrini.cc`
 
 ## License
 
