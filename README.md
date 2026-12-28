@@ -156,14 +156,18 @@ Vitest. Fonts: Source Serif 4 (headings), Archivo (labels), JetBrains Mono (data
 
 ## Deployment
 
-The site is a static build (`dist/`) meant to be served by **Cloudflare Pages**:
+The site is a static build (`dist/`) shipped as a **Cloudflare Worker with static assets**
+(asset-only Worker, no server code), configured in `wrangler.jsonc`:
 
 | Setting | Value |
 | --- | --- |
-| Framework preset | React (Vite) |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler deploy` (or `npm run deploy`) |
+| Assets directory | `dist` (single-page-application fallback) |
 | Node.js | 22 (from `.nvmrc`) |
+
+`wrangler deploy` uploads the contents of `dist/` and applies `public/_headers` on the
+edge; no Worker script is bundled (`npx wrangler deploy --dry-run` validates the config).
 
 `public/_headers` ships security headers with the build: a strict Content Security Policy
 (`default-src 'self'`, no external origins), `X-Content-Type-Options`, `X-Frame-Options`,
@@ -183,7 +187,7 @@ Open Font License 1.1; license texts are in `public/fonts/licenses/`. See
 
 ## Roadmap
 
-- [ ] Cloudflare Pages deployment at `junto.sandrini.cc`
+- [ ] Cloudflare deployment at `junto.sandrini.cc`
 
 ## License
 
