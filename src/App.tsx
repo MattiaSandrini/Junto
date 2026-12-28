@@ -120,6 +120,22 @@ export default function App() {
 
       <OnboardingTour />
 
+      <aside className="fg-mobile" role="note" aria-label="Desktop only">
+        <img src="/favicon.svg" width="56" height="56" alt="" />
+        <h1>Junto</h1>
+        <p>
+          Junto is a desktop-first 3D lab. Open it on a computer with a window at least
+          980&nbsp;px wide to build robots and place DH frames.
+        </p>
+        <a
+          href="https://github.com/MattiaSandrini/Junto"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          github.com/MattiaSandrini/Junto <span aria-hidden="true">↗</span>
+        </a>
+      </aside>
+
       <footer className="fg-foot">
         <a
           href="https://github.com/MattiaSandrini/Junto"
