@@ -136,11 +136,6 @@ export function FrameEditor() {
             </span>
           ))
         )}
-        {framesChecked && !status.valid && (
-          <span className="rule note">
-            DH params are projected · residual stays visible
-          </span>
-        )}
       </div>
     </section>
   )

@@ -1413,9 +1413,9 @@ button.dh-row:hover {
   color: #86efac;
 }
 
-.residual-pill.approx {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
+.residual-pill.error {
+  background: rgba(248, 113, 113, 0.15);
+  color: #fca5a5;
 }
 
 .dh-actions {

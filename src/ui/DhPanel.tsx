@@ -183,8 +183,8 @@ export function DhPanel() {
           >
             Show solution
           </button>
-          <span className={`residual-pill ${exact ? 'exact' : 'approx'}`}>
-            {exact ? 'Correct · exact' : 'Projected'}
+          <span className={`residual-pill ${exact ? 'exact' : 'error'}`}>
+            {exact ? 'Correct · exact' : 'error'}
           </span>
         </div>
       )}

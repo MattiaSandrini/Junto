@@ -20,7 +20,7 @@ import { OrientationGizmo } from './OrientationGizmo'
 import { FrameGizmo } from './FrameGizmo'
 import { FrameVisual } from './FrameVisual'
 import { FrameLabels, type FrameLabelItem } from './FrameLabels'
-import { toPose, type PoseProp } from './transform'
+import { toPose } from './transform'
 import { jointLabel, linkLabel } from '../ui/format'
 import { AxesTriad } from './AxesTriad'
 import { BasePlate } from './BasePlate'
@@ -30,40 +30,6 @@ import { LinkVisual } from './LinkVisual'
 
 const IDENTITY_MAT = identity()
 const IDENTITY_POSE = toPose(IDENTITY_MAT)
-
-const GHOST_PARTS: { position: [number, number, number]; size: [number, number, number] }[] = [
-  { position: [-0.015, 0, 0], size: [0.04, 0.18, 0.06] },
-  { position: [0.065, 0.07, 0], size: [0.16, 0.04, 0.06] },
-  { position: [0.065, -0.07, 0], size: [0.16, 0.04, 0.06] },
-]
-
-/** Wireframe gripper showing where the projected DH chain places the tool. */
-function GhostGripper({ pose, toolOffset }: { pose: PoseProp; toolOffset: [number, number, number] }) {
-  const q = useMemo(() => {
-    const len = Math.hypot(toolOffset[0], toolOffset[1], toolOffset[2])
-    if (len < 1e-6) return [0, 0, 0, 1] as [number, number, number, number]
-    // Minimal quaternion from +X onto the tool offset direction.
-    const x = toolOffset[0] / len
-    const y = toolOffset[1] / len
-    const z = toolOffset[2] / len
-    if (x < -0.999999) return [0, 1, 0, 0] as [number, number, number, number]
-    const s = Math.sqrt((1 + x) * 2)
-    return [0, z / s, -y / s, s / 2] as [number, number, number, number]
-  }, [toolOffset[0], toolOffset[1], toolOffset[2]])
-  return (
-    <group position={pose.position} quaternion={pose.quaternion}>
-      <group quaternion={q}>
-        {GHOST_PARTS.map((part, i) => (
-          <mesh key={i} position={part.position}>
-            <boxGeometry args={part.size} />
-            <meshBasicMaterial color="#c4b5fd" wireframe transparent opacity={0.8} depthTest={false} />
-          </mesh>
-        ))}
-      </group>
-      <AxesTriad pose={{ position: [0, 0, 0], quaternion: [0, 0, 0, 1] }} length={0.18} />
-    </group>
-  )
-}
 
 export function JuntoScene() {
   const project = useAppStore((s) => s.project)
@@ -366,16 +332,6 @@ export function JuntoScene() {
               pose={toPose(selectedFrame.world)}
             />
           )}
-          {framesChecked &&
-            project.eePlaced &&
-            analysis.ghostEe &&
-            (analysis.cumulativeResidualNorm > 1e-4 ||
-              analysis.cumulativeResidualAngle > 1e-4) && (
-              <GhostGripper
-                pose={toPose(analysis.ghostEe)}
-                toolOffset={project.tool.offset}
-              />
-            )}
         </group>
       )}
     </group>

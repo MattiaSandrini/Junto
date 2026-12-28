@@ -387,7 +387,6 @@ export interface FramesAnalysis {
   cumulativeResidual: Mat4
   cumulativeResidualNorm: number
   cumulativeResidualAngle: number
-  ghostEe: Mat4 | null
 }
 
 function rotationAngle(m: Mat4): number {
@@ -539,11 +538,6 @@ export function analyseFrames(
   const actualRel = mul(invertRigid(chainPoses[0].world), chainPoses[n].world)
   const cumulativeResidual = mul(invertRigid(cumulative), actualRel)
 
-  let ghostEe: Mat4 | null = null
-  if (project.eePlaced) {
-    const toolInFn = mul(invertRigid(chainPoses[n].world), fk.ee)
-    ghostEe = mul(mul(chainPoses[0].world, cumulative), toolInFn)
-  }
 
   const checked = [frame0, ...statuses.filter((s) => s.jointId !== null)]
   const validCount = checked.filter((s) => s.valid).length
@@ -557,6 +551,5 @@ export function analyseFrames(
     cumulativeResidual,
     cumulativeResidualNorm: length(originOf(cumulativeResidual)),
     cumulativeResidualAngle: rotationAngle(cumulativeResidual),
-    ghostEe,
   }
 }
