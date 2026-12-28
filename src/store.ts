@@ -25,6 +25,11 @@ export type Selection =
   | { kind: 'joint'; id: string }
   | { kind: 'link'; id: string }
 
+export type LinkPickState =
+  | { stage: 'from' }
+  | { stage: 'to'; from: LinkEndpoint }
+  | null
+
 interface StoredState {
   project: Project
   q: Record<string, number>
@@ -54,6 +59,15 @@ export interface DraftJoint {
   parentIndex: number
   offset: Vec3
   axis: Vec3
+  /** Human-readable label of the clicked surface, when placed by click. */
+  source?: string
+}
+
+export interface SurfaceInput {
+  parentIndex: number
+  offset: Vec3
+  axis: Vec3
+  source: string
 }
 
 interface AppState {
@@ -61,18 +75,26 @@ interface AppState {
   q: Record<string, number>
   selection: Selection | null
   draft: DraftJoint | null
+  /** Armed click-to-place mode: next surface click opens a draft of this type. */
+  placement: JointType | null
+  /** Click-to-place link flow: pick first endpoint, then second. */
+  linkPickState: LinkPickState
   viewRequest: { view: ViewName; nonce: number } | null
   snapshotNonce: number
   selectJoint: (id: string | null) => void
   selectLink: (id: string) => void
   beginAdd: (type: JointType) => void
+  cancelPlacement: () => void
+  setDraftFromSurface: (input: SurfaceInput) => void
   updateDraft: (patch: Partial<DraftJoint>) => void
   cancelDraft: () => void
   confirmDraft: () => void
   removeJoint: (id: string) => void
   updateJoint: (id: string, patch: Partial<Pick<Joint, 'type' | 'offset' | 'axis'>>) => void
   updateToolOffset: (offset: Vec3) => void
-  addLink: () => void
+  startLinkPlacement: () => void
+  cancelLinkPlacement: () => void
+  pickLinkEndpoint: (endpoint: LinkEndpoint) => void
   updateLink: (id: string, patch: Partial<Pick<Link, 'from' | 'to'>>) => void
   removeLink: (id: string) => void
   setConvention: (convention: DHConvention) => void
@@ -99,6 +121,8 @@ export const useAppStore = create<AppState>((set) => ({
   q: initial.q,
   selection: firstJointSelection(initial.project),
   draft: null,
+  placement: null,
+  linkPickState: null,
   viewRequest: null,
   snapshotNonce: 0,
 
@@ -106,23 +130,37 @@ export const useAppStore = create<AppState>((set) => ({
     set({
       selection: id ? { kind: 'joint', id } : null,
       draft: null,
+      placement: null,
+      linkPickState: null,
     }),
 
-  selectLink: (id) => set({ selection: { kind: 'link', id }, draft: null }),
+  selectLink: (id) =>
+    set({
+      selection: { kind: 'link', id },
+      draft: null,
+      placement: null,
+      linkPickState: null,
+    }),
 
   beginAdd: (type) =>
+    set({
+      placement: type,
+      draft: null,
+      linkPickState: null,
+    }),
+
+  cancelPlacement: () => set({ placement: null, draft: null }),
+
+  setDraftFromSurface: (input) =>
     set((state) => {
-      const joints = state.project.joints
-      const sel = state.selection
-      const selectedIndex =
-        sel && sel.kind === 'joint' ? joints.findIndex((j) => j.id === sel.id) : -1
-      const parentIndex = selectedIndex >= 0 ? selectedIndex : joints.length - 1
+      if (!state.placement) return {}
       return {
         draft: {
-          type,
-          parentIndex,
-          offset: parentIndex === -1 ? [0, 0, 0] : [0.35, 0, 0],
-          axis: [0, 0, 1],
+          type: state.placement,
+          parentIndex: input.parentIndex,
+          offset: input.offset,
+          axis: input.axis,
+          source: input.source,
         },
       }
     }),
@@ -130,7 +168,7 @@ export const useAppStore = create<AppState>((set) => ({
   updateDraft: (patch) =>
     set((state) => (state.draft ? { draft: { ...state.draft, ...patch } } : {})),
 
-  cancelDraft: () => set({ draft: null }),
+  cancelDraft: () => set({ draft: null, placement: null }),
 
   confirmDraft: () =>
     set((state) => {
@@ -143,6 +181,7 @@ export const useAppStore = create<AppState>((set) => ({
         offset: draft.offset,
         axis: draft.axis,
       }
+      // Keep `placement` armed so clicks can keep placing in series.
       return {
         project: insertJoint(state.project, draft.parentIndex, joint),
         q: { ...state.q, [id]: 0 },
@@ -181,15 +220,28 @@ export const useAppStore = create<AppState>((set) => ({
       project: { ...state.project, tool: { offset } },
     })),
 
-  addLink: () =>
+  startLinkPlacement: () =>
+    set({
+      linkPickState: { stage: 'from' },
+      placement: null,
+      draft: null,
+    }),
+
+  cancelLinkPlacement: () => set({ linkPickState: null }),
+
+  pickLinkEndpoint: (endpoint) =>
     set((state) => {
-      const joints = state.project.joints
-      const from: LinkEndpoint = joints.length > 0 ? joints[joints.length - 1].id : 'base'
-      const link = makeLink(state.project.links, from, 'ee')
+      const lp = state.linkPickState
+      if (!lp) return {}
+      if (lp.stage === 'from') {
+        return { linkPickState: { stage: 'to', from: endpoint } }
+      }
+      if (endpoint === lp.from) return {}
+      const link = makeLink(state.project.links, lp.from, endpoint)
       return {
         project: { ...state.project, links: [...state.project.links, link] },
         selection: { kind: 'link', id: link.id },
-        draft: null,
+        linkPickState: null,
       }
     }),
 
@@ -226,6 +278,8 @@ export const useAppStore = create<AppState>((set) => ({
         q: {},
         selection: firstJointSelection(project),
         draft: null,
+        placement: null,
+        linkPickState: null,
       }
     }),
 
@@ -235,6 +289,8 @@ export const useAppStore = create<AppState>((set) => ({
       q: {},
       selection: firstJointSelection(project),
       draft: null,
+      placement: null,
+      linkPickState: null,
     }),
 
   setView: (view) =>

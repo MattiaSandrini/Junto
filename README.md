@@ -20,6 +20,11 @@ from joints and links, then assign the reference frames yourself and derive the 
   connects (the base and the end effector are valid endpoints too). Click a beam in
   3D or its row in the list to edit the endpoints.
 - Joint sliders for the configuration `q` with live forward kinematics.
+- **Click-to-place**: arm **+ Revolute** / **+ Prismatic** and click the base plate or a
+  face/side of an existing joint; the new joint snaps to the face center with its axis along
+  the face normal (green preview, then **Add joint**; the mode stays armed for the next one).
+  **+ Link** then asks you to click two endpoints (base plate, joint, end effector) to create
+  the link.
 - CAD-style views (iso, top, bottom, front, back, left, right) and **Save JPG** of the
   current 3D view on a white background.
 - Built-in presets: 2R planar, 3R spatial, SCARA.

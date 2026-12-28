@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useAppStore, usePreviewProject, type ViewName } from './store'
@@ -244,14 +244,14 @@ function LinksPanel() {
   const project = useAppStore((s) => s.project)
   const selection = useAppStore((s) => s.selection)
   const selectLink = useAppStore((s) => s.selectLink)
-  const addLink = useAppStore((s) => s.addLink)
+  const startLinkPlacement = useAppStore((s) => s.startLinkPlacement)
   const removeLink = useAppStore((s) => s.removeLink)
 
   return (
     <section className="panel">
       <div className="panel-head">
         <h2>Links</h2>
-        <button className="btn small" type="button" onClick={addLink}>
+        <button className="btn small" type="button" onClick={startLinkPlacement}>
           + Link
         </button>
       </div>
@@ -336,6 +336,20 @@ function AddJointPanel() {
         <span className="muted">→ J{newIndex}</span>
       </div>
 
+      {draft.source && (
+        <p className="hint">
+          Placed on {draft.source}: snapped to the face center, axis along the face normal.
+          Tweak the values below if needed.
+        </p>
+      )}
+
+      {draft.source && (
+        <p className="hint">
+          Placed on {draft.source}: snapped to the face center, axis along the face normal.
+          Tweak the values below if needed.
+        </p>
+      )}
+
       <div className="subhead">Attach to</div>
       <select
         className="full"
@@ -390,6 +404,53 @@ function AddJointPanel() {
           Add joint
         </button>
         <button className="btn" type="button" onClick={cancelDraft}>
+          Cancel
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function PlacementPanel() {
+  const placement = useAppStore((s) => s.placement)
+  const cancelPlacement = useAppStore((s) => s.cancelPlacement)
+  if (!placement) return null
+  return (
+    <section className="panel draft-panel">
+      <div className="panel-head">
+        <h2>Place {placement} joint</h2>
+      </div>
+      <p className="hint">
+        Click a surface in the 3D view: the base plate, or a face/side of an existing joint.
+        The new joint snaps to the face center with its axis along the face normal; you can
+        still adjust it before confirming. The mode stays armed after each joint.
+      </p>
+      <div className="row gap mt">
+        <button className="btn" type="button" onClick={cancelPlacement}>
+          Done
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function LinkPickPanel() {
+  const project = useAppStore((s) => s.project)
+  const linkPickState = useAppStore((s) => s.linkPickState)
+  const cancelLinkPlacement = useAppStore((s) => s.cancelLinkPlacement)
+  if (!linkPickState) return null
+  return (
+    <section className="panel draft-panel">
+      <div className="panel-head">
+        <h2>New link</h2>
+      </div>
+      <p className="hint">
+        {linkPickState.stage === 'from'
+          ? 'Click the first endpoint in the 3D view: the base plate, a joint, or the end effector.'
+          : `From ${endpointLabel(project, linkPickState.from)}. Now click the second endpoint (base, a joint, or the end effector).`}
+      </p>
+      <div className="row gap mt">
+        <button className="btn" type="button" onClick={cancelLinkPlacement}>
           Cancel
         </button>
       </div>
@@ -612,6 +673,22 @@ function ViewBar() {
 
 export default function App() {
   const draft = useAppStore((s) => s.draft)
+  const placement = useAppStore((s) => s.placement)
+  const linkPickState = useAppStore((s) => s.linkPickState)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const s = useAppStore.getState()
+      if (s.draft) s.cancelDraft()
+      else if (s.placement) s.cancelPlacement()
+      else if (s.linkPickState) s.cancelLinkPlacement()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const placing = Boolean(draft || placement || linkPickState)
   return (
     <div className="app">
       <TopBar />
@@ -619,9 +696,17 @@ export default function App() {
         <aside className="sidebar">
           <ChainPanel />
           <LinksPanel />
-          {draft ? <AddJointPanel /> : <Inspector />}
+          {draft ? (
+            <AddJointPanel />
+          ) : placement ? (
+            <PlacementPanel />
+          ) : linkPickState ? (
+            <LinkPickPanel />
+          ) : (
+            <Inspector />
+          )}
         </aside>
-        <main className="viewport">
+        <main className={`viewport${placing ? ' placing' : ''}`}>
           <Canvas
             gl={{ preserveDrawingBuffer: true, antialias: true }}
             camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}

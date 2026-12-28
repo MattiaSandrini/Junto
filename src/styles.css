@@ -432,3 +432,7 @@ select.full {
   border-color: rgba(255, 209, 102, 0.55);
   background: rgba(255, 209, 102, 0.08);
 }
+
+.viewport.placing canvas {
+  cursor: crosshair;
+}
