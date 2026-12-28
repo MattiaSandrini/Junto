@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStore, type ActiveTab } from '../store'
+import { useAppStore } from '../store'
 
 const TOUR_KEY = 'junto.tour.v1'
 const CARD_WIDTH = 300
@@ -7,29 +7,24 @@ const CARD_WIDTH = 300
 interface TourStep {
   /** Element to outline and anchor the card to; null for the open canvas. */
   target: string | null
-  tab: ActiveTab
   text: string
 }
 
 const STEPS: TourStep[] = [
   {
     target: null,
-    tab: 'builder',
     text: 'Right-click a face of the base plate, a joint or a link to add joints, links and the gripper. Select anything to edit it.',
   },
   {
     target: '.fg-drives-panel',
-    tab: 'builder',
     text: 'Drag a slider to move the joints — θ for revolute, d for prismatic. Reset zeroes them.',
   },
   {
     target: '#tab-frames',
-    tab: 'frames',
     text: 'In Frames, place the DH frames on the robot and press DH check: the table is derived from your frames. View and Snapshot live in the header.',
   },
   {
     target: 'button[aria-label="Project actions"]',
-    tab: 'builder',
     text: "Now it's your turn: pick a preset, or start a fresh manipulator from Reset workspace. Right-click a face to attach joints. Remember to Export the robot to save your progress.",
   },
 ]
@@ -51,7 +46,6 @@ function isFirstVisit(): boolean {
 /** First-run mini tour: four non-blocking cards pointing at the main panels. */
 export function OnboardingTour() {
   const tourNonce = useAppStore((s) => s.tourNonce)
-  const setActiveTab = useAppStore((s) => s.setActiveTab)
   const [open, setOpen] = useState(isFirstVisit)
   const [step, setStep] = useState(0)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
@@ -70,12 +64,6 @@ export function OnboardingTour() {
     setStep(0)
     setOpen(true)
   }, [tourNonce])
-
-  // Each step lives in a specific tab.
-  useEffect(() => {
-    if (!open) return
-    setActiveTab(STEPS[step].tab)
-  }, [open, step, setActiveTab])
 
   // Outline the target and position the card next to it.
   useEffect(() => {
@@ -123,21 +111,14 @@ export function OnboardingTour() {
     }
   }, [open, step])
 
-  // Esc closes; clicking outside the card also closes.
+  // Esc closes; the tour only ends from its own buttons (Skip / Got it).
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()
     }
-    const onDown = (e: PointerEvent) => {
-      if (cardRef.current && !cardRef.current.contains(e.target as Node)) close()
-    }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', onDown)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', onDown)
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [open, close])
 
   if (!open) return null
