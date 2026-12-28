@@ -10,7 +10,7 @@ const TOUR_PROJECT_JSON = JSON.stringify({
   schemaVersion: 2,
   convention: 'standard',
   joints: [
-    { id: '3r-j1', type: 'revolute', offset: [0, 0, 0], axis: [0, 0, 1] },
+    { id: '3r-j1', type: 'revolute', offset: [0, 0, 0.12], axis: [0, 0, 1] },
     { id: '3r-j2', type: 'revolute', offset: [0, 0, 0.45], axis: [0, 1, 0] },
     { id: 'j1', type: 'prismatic', offset: [0.4, 0, 0], axis: [0, -1, 0] },
   ],

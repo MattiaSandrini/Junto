@@ -11,6 +11,7 @@ import {
   type Project,
 } from './sketch'
 import { parseProject } from './projectParser'
+import { jointMountLift } from './attach'
 import {
   alignZToAxis,
   approxEqualVec,
@@ -71,10 +72,13 @@ describe('sketchFK', () => {
     const fk = sketchFK(p, { '2r-j1': q1, '2r-j2': q2 })
     const l1 = 0.6
     const l2 = 0.5
+    // The first joint is mounted on the plate: its origin is lifted by the
+    // mount height, which shifts the whole arm up by the same amount.
+    const mount = jointMountLift('revolute')
     const expected: Vec3 = [
       l1 * Math.cos(q1) + l2 * Math.cos(q1 + q2),
       l1 * Math.sin(q1) + l2 * Math.sin(q1 + q2),
-      0,
+      mount,
     ]
     expect(approxEqualVec(fk.eeOrigin, expected, 1e-12)).toBe(true)
     expect(fk.joints[1].origin[0]).toBeCloseTo(l1 * Math.cos(q1), 12)
@@ -127,9 +131,10 @@ describe('sketchFK', () => {
   it('places the 3R preset joints at their zero-configuration origins', () => {
     const p = createPreset('3R spatial')
     const fk = sketchFK(p)
-    expect(approxEqualVec(fk.joints[1].origin, [0, 0, 0.45], 1e-12)).toBe(true)
-    expect(approxEqualVec(fk.joints[2].origin, [0.5, 0, 0.45], 1e-12)).toBe(true)
-    expect(approxEqualVec(fk.eeOrigin, [0.95, 0, 0.45], 1e-12)).toBe(true)
+    const z = jointMountLift('revolute') + 0.45
+    expect(approxEqualVec(fk.joints[1].origin, [0, 0, z], 1e-12)).toBe(true)
+    expect(approxEqualVec(fk.joints[2].origin, [0.5, 0, z], 1e-12)).toBe(true)
+    expect(approxEqualVec(fk.eeOrigin, [0.95, 0, z], 1e-12)).toBe(true)
   })
 })
 
@@ -164,9 +169,11 @@ describe('insertJoint', () => {
     })
     expect(inserted.joints.map((j) => j.id)).toEqual(['2r-j1', 'mid', '2r-j2'])
     const fk = sketchFK(inserted)
-    // J2 (now after "mid") is lifted by 0.2 along z with the new joint
-    expect(approxEqualVec(fk.joints[2].origin, [0.6, 0, 0.2], 1e-12)).toBe(true)
-    expect(approxEqualVec(fk.eeOrigin, [1.1, 0, 0.2], 1e-12)).toBe(true)
+    // J2 (now after "mid") is lifted by 0.2 along z with the new joint, on
+    // top of the base mount height of J1.
+    const z = jointMountLift('revolute') + 0.2
+    expect(approxEqualVec(fk.joints[2].origin, [0.6, 0, z], 1e-12)).toBe(true)
+    expect(approxEqualVec(fk.eeOrigin, [1.1, 0, z], 1e-12)).toBe(true)
   })
 
   it('clamps out-of-range parent indices', () => {

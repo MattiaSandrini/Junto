@@ -1,4 +1,4 @@
-import { PRISMATIC_RAIL_HALF } from './attach'
+import { jointMountLift, PRISMATIC_RAIL_HALF } from './attach'
 import {
   alignZToAxis,
   identity,
@@ -123,7 +123,11 @@ export function emptyProject(): Project {
   }
 }
 
-/** Chain links that reproduce the default beams between consecutive joints and the tool. */
+/**
+ * Chain links that reproduce the default beams between consecutive joints and
+ * the tool. The first joint mounts straight on the base plate, so there is no
+ * beam from the base frame.
+ */
 export function defaultLinksFor(joints: Joint[], toolOffset: Vec3): Link[] {
   const links: Link[] = []
   let n = 1
@@ -138,8 +142,6 @@ export function defaultLinksFor(joints: Joint[], toolOffset: Vec3): Link[] {
     })
   }
   if (joints.length > 0) {
-    const first = joints[0]
-    push(null, [0, 0, 0], first.offset, length(first.offset))
     for (let i = 0; i < joints.length - 1; i++) {
       push(joints[i].id, [0, 0, 0], joints[i + 1].offset, length(joints[i + 1].offset))
     }
@@ -164,14 +166,14 @@ export function createPreset(name: PresetName): Project {
   switch (name) {
     case '2R planar':
       joints = [
-        mk('2r-j1', 'revolute', [0, 0, 0], [0, 0, 1]),
+        mk('2r-j1', 'revolute', [0, 0, jointMountLift('revolute')], [0, 0, 1]),
         mk('2r-j2', 'revolute', [0.6, 0, 0], [0, 0, 1]),
       ]
       tool = [0.5, 0, 0]
       break
     case '3R spatial':
       joints = [
-        mk('3r-j1', 'revolute', [0, 0, 0], [0, 0, 1]),
+        mk('3r-j1', 'revolute', [0, 0, jointMountLift('revolute')], [0, 0, 1]),
         mk('3r-j2', 'revolute', [0, 0, 0.45], [0, 1, 0]),
         mk('3r-j3', 'revolute', [0.5, 0, 0], [0, 0, 1]),
       ]
@@ -179,7 +181,7 @@ export function createPreset(name: PresetName): Project {
       break
     case 'SCARA':
       joints = [
-        mk('scara-j1', 'revolute', [0, 0, 0], [0, 0, 1]),
+        mk('scara-j1', 'revolute', [0, 0, jointMountLift('revolute')], [0, 0, 1]),
         mk('scara-j2', 'revolute', [0.55, 0, 0], [0, 0, 1]),
         // Vertical quill pointing down; positive d extends the tool downwards.
         mk('scara-j3', 'prismatic', [0.45, 0, 0], [0, 0, -1]),

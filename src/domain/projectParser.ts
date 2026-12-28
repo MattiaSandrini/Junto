@@ -1,4 +1,6 @@
+import { jointMountLift } from './attach'
 import {
+  approxEqualVec,
   dot,
   identity,
   invertRigid,
@@ -40,6 +42,17 @@ function isLegacyLink(raw: Record<string, unknown>): boolean {
 }
 
 /** Convert old endpoint-based links into placed beams using the zero pose. */
+/**
+ * True when a joint sits directly on the base plate: its offset is exactly the
+ * mount lift along its own axis. A legacy base -> joint link is then just the
+ * mount, not a beam.
+ */
+function isBaseMounted(joint: Joint): boolean {
+  const lift = jointMountLift(joint.type)
+  const ax = normalize(joint.axis)
+  return approxEqualVec(joint.offset, [ax[0] * lift, ax[1] * lift, ax[2] * lift], 1e-9)
+}
+
 function migrateLegacyLinks(
   projectBase: Project,
   rawLinks: LegacyLink[],
@@ -53,6 +66,10 @@ function migrateLegacyLinks(
   }
   const out: Link[] = []
   for (const raw of rawLinks) {
+    if (raw.from === 'base') {
+      const target = projectBase.joints.find((j) => j.id === raw.to)
+      if (target && isBaseMounted(target)) continue
+    }
     const a = pointOf(raw.from)
     const b = pointOf(raw.to)
     if (!a || !b) continue
