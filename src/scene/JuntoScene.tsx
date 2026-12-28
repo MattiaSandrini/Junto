@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import { DoubleSide, type Group } from 'three'
-import { useAppStore, usePreviewProject } from '../store'
+import { useAppStore, type MenuTarget } from '../store'
 import {
   sketchFK,
   type Joint,
@@ -18,17 +18,12 @@ import {
   PRISMATIC_HALF_WIDTH,
   REVOLUTE_HALF_HEIGHT,
   REVOLUTE_RADIUS,
+  type SurfaceAttachment,
 } from '../domain/attach'
 import type { Vec3 } from '../domain/math'
 import { beamBetween, toPose, type PoseProp } from './transform'
 
-type JointMode = 'select' | 'place' | 'link'
-
-export interface PlaceHit {
-  offset: Vec3
-  axis: Vec3
-  source: string
-}
+type JointMode = 'select' | 'link'
 
 function endpointPoint(ref: LinkEndpoint, project: Project, fk: SketchPose): Vec3 | null {
   if (ref === 'base') return [0, 0, 0]
@@ -44,6 +39,8 @@ function axisLabel(axis: Vec3): string {
   if (Math.abs(axis[1]) >= Math.abs(axis[2])) return axis[1] > 0 ? '+Y' : '−Y'
   return axis[2] > 0 ? '+Z' : '−Z'
 }
+
+type MenuOpener = (x: number, y: number, hit: SurfaceAttachment, surface: string) => void
 
 function AxesTriad({ pose, length = 0.22 }: { pose: PoseProp; length?: number }) {
   const l = length
@@ -67,26 +64,22 @@ function AxesTriad({ pose, length = 0.22 }: { pose: PoseProp; length?: number })
 
 function JointVisual({
   joint,
-  index,
   pose,
   q,
   selected,
-  isDraft,
   mode,
   onSelect,
-  onPlace,
   onLinkPick,
+  onMenu,
 }: {
   joint: Joint
-  index: number
   pose: PoseProp
   q: number
   selected: boolean
-  isDraft: boolean
   mode: JointMode
   onSelect: () => void
-  onPlace?: (hit: PlaceHit) => void
-  onLinkPick?: () => void
+  onLinkPick: () => void
+  onMenu: MenuOpener
 }) {
   const groupRef = useRef<Group>(null)
 
@@ -101,75 +94,97 @@ function JointVisual({
   const plainClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation()
     if (mode === 'link') {
-      if (!isDraft) onLinkPick?.()
+      onLinkPick()
       return
     }
-    if (mode === 'select' && !isDraft) onSelect()
+    onSelect()
   }
 
-  const revoluteClick = (
+  const plainContext = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation()
+    event.nativeEvent.preventDefault()
+    if (mode === 'link') onLinkPick()
+  }
+
+  const revoluteClick = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation()
+    if (mode === 'link') {
+      onLinkPick()
+      return
+    }
+    onSelect()
+  }
+
+  const revoluteContext = (
     event: ThreeEvent<MouseEvent>,
     surface: 'top' | 'bottom' | 'side',
   ) => {
     event.stopPropagation()
+    event.nativeEvent.preventDefault()
     if (mode === 'link') {
-      if (!isDraft) onLinkPick?.()
+      onLinkPick()
       return
     }
-    if (mode === 'place') {
-      if (isDraft) return
-      const label = `J${index + 1}`
-      if (surface === 'top' || surface === 'bottom') {
-        onPlace?.({ ...revoluteCap(surface, q), source: `${label} · ${surface}` })
-      } else {
-        const p = localProximal(event)
-        if (!p) return
-        onPlace?.({ ...revoluteSide(p, q), source: `${label} · side` })
-      }
-      return
+    if (surface === 'top' || surface === 'bottom') {
+      onMenu(
+        event.nativeEvent.clientX,
+        event.nativeEvent.clientY,
+        revoluteCap(surface, q),
+        surface,
+      )
+    } else {
+      const p = localProximal(event)
+      if (!p) return
+      onMenu(event.nativeEvent.clientX, event.nativeEvent.clientY, revoluteSide(p, q), 'side')
     }
-    if (!isDraft) onSelect()
   }
 
   const prismaticClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation()
     if (mode === 'link') {
-      if (!isDraft) onLinkPick?.()
+      onLinkPick()
       return
     }
-    if (mode === 'place') {
-      if (isDraft) return
-      const p = localProximal(event)
-      if (!p) return
-      const hit = prismaticFace([p[0], p[1], p[2] - q])
-      onPlace?.({ ...hit, source: `J${index + 1} · ${axisLabel(hit.axis)}` })
-      return
-    }
-    if (!isDraft) onSelect()
+    onSelect()
   }
 
-  const emissiveIntensity = isDraft ? 0.45 : selected ? 0.35 : 0.06
+  const prismaticContext = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation()
+    event.nativeEvent.preventDefault()
+    if (mode === 'link') {
+      onLinkPick()
+      return
+    }
+    const p = localProximal(event)
+    if (!p) return
+    const hit = prismaticFace([p[0], p[1], p[2] - q])
+    onMenu(event.nativeEvent.clientX, event.nativeEvent.clientY, hit, axisLabel(hit.axis))
+  }
+
+  const emissiveIntensity = selected ? 0.35 : 0.06
 
   if (joint.type === 'revolute') {
-    const mainColor = isDraft ? '#a3e635' : selected ? '#ffb066' : '#ff8a3d'
-    const ringColor = isDraft ? '#d9f99d' : selected ? '#ffe08a' : '#8f7d52'
-    const ringTube = isDraft ? 0.016 : selected ? 0.018 : 0.009
-    const ringEmissive = isDraft ? 0.35 : selected ? 0.3 : 0
-    const tickSize: [number, number, number] = isDraft
-      ? [0.065, 0.03, 0.03]
-      : selected
-        ? [0.06, 0.026, 0.026]
-        : [0.04, 0.016, 0.016]
+    const mainColor = selected ? '#ffb066' : '#ff8a3d'
+    const ringColor = selected ? '#ffe08a' : '#8f7d52'
+    const ringTube = selected ? 0.018 : 0.009
+    const ringEmissive = selected ? 0.3 : 0
+    const tickSize: [number, number, number] = selected
+      ? [0.06, 0.026, 0.026]
+      : [0.04, 0.016, 0.016]
     return (
       <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>
         {/* lateral surface */}
-        <mesh rotation={[Math.PI / 2, 0, 0]} onClick={(e) => revoluteClick(e, 'side')}>
+        <mesh
+          rotation={[Math.PI / 2, 0, 0]}
+          onClick={revoluteClick}
+          onContextMenu={(e) => revoluteContext(e, 'side')}
+        >
           <cylinderGeometry
             args={[REVOLUTE_RADIUS, REVOLUTE_RADIUS, 2 * REVOLUTE_HALF_HEIGHT, 28, 1, true]}
           />
           <meshStandardMaterial
             color={mainColor}
-            emissive={isDraft ? '#a3e635' : '#ff8a3d'}
+            emissive="#ff8a3d"
             emissiveIntensity={emissiveIntensity}
             roughness={0.35}
             metalness={0.2}
@@ -179,12 +194,13 @@ function JointVisual({
         {/* top / bottom caps */}
         <mesh
           position={[0, 0, REVOLUTE_HALF_HEIGHT]}
-          onClick={(e) => revoluteClick(e, 'top')}
+          onClick={revoluteClick}
+          onContextMenu={(e) => revoluteContext(e, 'top')}
         >
           <circleGeometry args={[REVOLUTE_RADIUS, 28]} />
           <meshStandardMaterial
             color={mainColor}
-            emissive={isDraft ? '#a3e635' : '#ff8a3d'}
+            emissive="#ff8a3d"
             emissiveIntensity={emissiveIntensity}
             roughness={0.35}
             metalness={0.2}
@@ -194,12 +210,13 @@ function JointVisual({
         <mesh
           position={[0, 0, -REVOLUTE_HALF_HEIGHT]}
           rotation={[Math.PI, 0, 0]}
-          onClick={(e) => revoluteClick(e, 'bottom')}
+          onClick={revoluteClick}
+          onContextMenu={(e) => revoluteContext(e, 'bottom')}
         >
           <circleGeometry args={[REVOLUTE_RADIUS, 28]} />
           <meshStandardMaterial
             color={mainColor}
-            emissive={isDraft ? '#a3e635' : '#ff8a3d'}
+            emissive="#ff8a3d"
             emissiveIntensity={emissiveIntensity}
             roughness={0.35}
             metalness={0.2}
@@ -207,21 +224,25 @@ function JointVisual({
           />
         </mesh>
         <group rotation={[0, 0, q]}>
-          <mesh onClick={(e) => revoluteClick(e, 'side')}>
+          <mesh onClick={revoluteClick} onContextMenu={(e) => revoluteContext(e, 'side')}>
             <torusGeometry args={[0.145, ringTube, 12, 44]} />
             <meshStandardMaterial
               color={ringColor}
-              emissive={isDraft ? '#a3e635' : '#ffd166'}
+              emissive="#ffd166"
               emissiveIntensity={ringEmissive}
               roughness={0.45}
             />
           </mesh>
-          <mesh position={[0.145, 0, 0]} onClick={(e) => revoluteClick(e, 'side')}>
+          <mesh
+            position={[0.145, 0, 0]}
+            onClick={revoluteClick}
+            onContextMenu={(e) => revoluteContext(e, 'side')}
+          >
             <boxGeometry args={tickSize} />
             <meshStandardMaterial color={ringColor} roughness={0.45} />
           </mesh>
         </group>
-        <mesh onClick={plainClick}>
+        <mesh onClick={plainClick} onContextMenu={plainContext}>
           <sphereGeometry args={[0.035, 16, 16]} />
           <meshStandardMaterial color="#c6ccd6" roughness={0.4} />
         </mesh>
@@ -230,12 +251,16 @@ function JointVisual({
   }
   return (
     <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>
-      <mesh rotation={[Math.PI / 2, 0, 0]} onClick={plainClick}>
+      <mesh
+        rotation={[Math.PI / 2, 0, 0]}
+        onClick={plainClick}
+        onContextMenu={plainContext}
+      >
         <cylinderGeometry args={[0.024, 0.024, 0.7, 12]} />
         <meshStandardMaterial color="#6b7588" roughness={0.45} />
       </mesh>
       <group position={[0, 0, q]}>
-        <mesh onClick={prismaticClick}>
+        <mesh onClick={prismaticClick} onContextMenu={prismaticContext}>
           <boxGeometry
             args={[
               2 * PRISMATIC_HALF_WIDTH,
@@ -244,15 +269,15 @@ function JointVisual({
             ]}
           />
           <meshStandardMaterial
-            color={isDraft ? '#a3e635' : selected ? '#7fd4ff' : '#4cc2ff'}
-            emissive={isDraft ? '#a3e635' : '#4cc2ff'}
+            color={selected ? '#7fd4ff' : '#4cc2ff'}
+            emissive="#4cc2ff"
             emissiveIntensity={emissiveIntensity}
             roughness={0.35}
             metalness={0.15}
           />
         </mesh>
       </group>
-      <mesh onClick={plainClick}>
+      <mesh onClick={plainClick} onContextMenu={plainContext}>
         <sphereGeometry args={[0.035, 16, 16]} />
         <meshStandardMaterial color="#c6ccd6" roughness={0.4} />
       </mesh>
@@ -294,10 +319,20 @@ function LinkBeam({
   )
 }
 
-function BasePlate({ onClick }: { onClick: (event: ThreeEvent<MouseEvent>) => void }) {
+function BasePlate({
+  onClick,
+  onContextMenu,
+}: {
+  onClick: (event: ThreeEvent<MouseEvent>) => void
+  onContextMenu: (event: ThreeEvent<MouseEvent>) => void
+}) {
   return (
     <group position={[0, 0, -0.03]}>
-      <mesh rotation={[Math.PI / 2, 0, 0]} onClick={onClick}>
+      <mesh
+        rotation={[Math.PI / 2, 0, 0]}
+        onClick={onClick}
+        onContextMenu={onContextMenu}
+      >
         <cylinderGeometry args={[0.3, 0.34, 0.06, 40]} />
         <meshStandardMaterial color="#232830" roughness={0.6} metalness={0.2} />
       </mesh>
@@ -306,20 +341,30 @@ function BasePlate({ onClick }: { onClick: (event: ThreeEvent<MouseEvent>) => vo
 }
 
 export function JuntoScene() {
+  const project = useAppStore((s) => s.project)
   const q = useAppStore((s) => s.q)
   const selection = useAppStore((s) => s.selection)
-  const placement = useAppStore((s) => s.placement)
-  const linkPickState = useAppStore((s) => s.linkPickState)
+  const linkPick = useAppStore((s) => s.linkPick)
   const selectJoint = useAppStore((s) => s.selectJoint)
   const selectLink = useAppStore((s) => s.selectLink)
-  const setDraftFromSurface = useAppStore((s) => s.setDraftFromSurface)
+  const openContextMenu = useAppStore((s) => s.openContextMenu)
   const pickLinkEndpoint = useAppStore((s) => s.pickLinkEndpoint)
-  const preview = usePreviewProject()
 
-  const fk = useMemo(() => sketchFK(preview.project, q), [preview.project, q])
-  const joints = preview.project.joints
-  const links = preview.project.links
-  const mode: JointMode = placement ? 'place' : linkPickState ? 'link' : 'select'
+  const fk = useMemo(() => sketchFK(project, q), [project, q])
+  const mode: JointMode = linkPick ? 'link' : 'select'
+
+  const openJointMenu = (index: number, joint: Joint, x: number, y: number, hit: SurfaceAttachment, surface: string) => {
+    const target: MenuTarget = {
+      kind: 'joint',
+      label: `J${index + 1}`,
+      endpoint: joint.id,
+      parentIndex: index,
+      offset: hit.offset,
+      axis: hit.axis,
+      surface,
+    }
+    openContextMenu({ x, y, target })
+  }
 
   return (
     <group rotation={[-Math.PI / 2, 0, 0]}>
@@ -332,18 +377,36 @@ export function JuntoScene() {
       <BasePlate
         onClick={(event) => {
           event.stopPropagation()
-          if (placement) {
-            setDraftFromSurface({ ...baseTop(), parentIndex: -1, source: 'Base top' })
-          } else if (linkPickState) {
+          if (linkPick) pickLinkEndpoint('base')
+        }}
+        onContextMenu={(event) => {
+          event.stopPropagation()
+          event.nativeEvent.preventDefault()
+          if (linkPick) {
             pickLinkEndpoint('base')
+            return
           }
+          const base = baseTop()
+          openContextMenu({
+            x: event.nativeEvent.clientX,
+            y: event.nativeEvent.clientY,
+            target: {
+              kind: 'base',
+              label: 'Base',
+              endpoint: 'base',
+              parentIndex: -1,
+              offset: base.offset,
+              axis: base.axis,
+              surface: 'top',
+            },
+          })
         }}
       />
       <AxesTriad pose={toPose([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])} length={0.3} />
 
-      {links.map((link) => {
-        const a = endpointPoint(link.from, preview.project, fk)
-        const b = endpointPoint(link.to, preview.project, fk)
+      {project.links.map((link) => {
+        const a = endpointPoint(link.from, project, fk)
+        const b = endpointPoint(link.to, project, fk)
         if (!a || !b) return null
         return (
           <LinkBeam
@@ -352,28 +415,25 @@ export function JuntoScene() {
             b={b}
             selected={selection?.kind === 'link' && selection.id === link.id}
             onSelect={() => {
-              if (!placement && !linkPickState) selectLink(link.id)
+              if (!linkPick) selectLink(link.id)
             }}
           />
         )
       })}
 
-      {joints.map((joint, index) => {
+      {project.joints.map((joint, index) => {
         const pose = fk.joints[index]
-        const isDraft = joint.id === preview.draftId
         return (
           <JointVisual
             key={joint.id}
             joint={joint}
-            index={index}
             pose={toPose(pose.proximal)}
             q={q[joint.id] ?? 0}
             selected={selection?.kind === 'joint' && selection.id === joint.id}
-            isDraft={isDraft}
-            mode={isDraft ? 'select' : mode}
+            mode={mode}
             onSelect={() => selectJoint(joint.id)}
-            onPlace={(hit) => setDraftFromSurface({ ...hit, parentIndex: index })}
             onLinkPick={() => pickLinkEndpoint(joint.id)}
+            onMenu={(x, y, hit, surface) => openJointMenu(index, joint, x, y, hit, surface)}
           />
         )
       })}
@@ -382,7 +442,20 @@ export function JuntoScene() {
         position={fk.eeOrigin}
         onClick={(event) => {
           event.stopPropagation()
-          if (linkPickState) pickLinkEndpoint('ee')
+          if (linkPick) pickLinkEndpoint('ee')
+        }}
+        onContextMenu={(event) => {
+          event.stopPropagation()
+          event.nativeEvent.preventDefault()
+          if (linkPick) {
+            pickLinkEndpoint('ee')
+            return
+          }
+          openContextMenu({
+            x: event.nativeEvent.clientX,
+            y: event.nativeEvent.clientY,
+            target: { kind: 'ee', label: 'End effector', endpoint: 'ee' },
+          })
         }}
       >
         <sphereGeometry args={[0.055, 20, 20]} />

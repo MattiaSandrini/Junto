@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { create } from 'zustand'
 import {
   createPreset,
@@ -25,10 +24,25 @@ export type Selection =
   | { kind: 'joint'; id: string }
   | { kind: 'link'; id: string }
 
-export type LinkPickState =
-  | { stage: 'from' }
-  | { stage: 'to'; from: LinkEndpoint }
-  | null
+export interface MenuTarget {
+  kind: 'base' | 'joint' | 'ee'
+  label: string
+  endpoint: LinkEndpoint
+  parentIndex?: number
+  offset?: Vec3
+  axis?: Vec3
+  surface?: string
+}
+
+export interface ContextMenuState {
+  x: number
+  y: number
+  target: MenuTarget
+}
+
+export interface LinkPickState {
+  from: LinkEndpoint
+}
 
 interface StoredState {
   project: Project
@@ -53,48 +67,25 @@ function loadStored(): StoredState | null {
   }
 }
 
-export interface DraftJoint {
-  type: JointType
-  /** Index of the parent joint; -1 means the base (world) frame. */
-  parentIndex: number
-  offset: Vec3
-  axis: Vec3
-  /** Human-readable label of the clicked surface, when placed by click. */
-  source?: string
-}
-
-export interface SurfaceInput {
-  parentIndex: number
-  offset: Vec3
-  axis: Vec3
-  source: string
-}
-
 interface AppState {
   project: Project
   q: Record<string, number>
   selection: Selection | null
-  draft: DraftJoint | null
-  /** Armed click-to-place mode: next surface click opens a draft of this type. */
-  placement: JointType | null
-  /** Click-to-place link flow: pick first endpoint, then second. */
-  linkPickState: LinkPickState
+  contextMenu: ContextMenuState | null
+  linkPick: LinkPickState | null
   viewRequest: { view: ViewName; nonce: number } | null
   snapshotNonce: number
   selectJoint: (id: string | null) => void
   selectLink: (id: string) => void
-  beginAdd: (type: JointType) => void
-  cancelPlacement: () => void
-  setDraftFromSurface: (input: SurfaceInput) => void
-  updateDraft: (patch: Partial<DraftJoint>) => void
-  cancelDraft: () => void
-  confirmDraft: () => void
+  openContextMenu: (menu: ContextMenuState) => void
+  closeContextMenu: () => void
+  placeJointFromMenu: (type: JointType) => void
+  startLinkFromMenu: () => void
+  cancelLinkPick: () => void
+  pickLinkEndpoint: (endpoint: LinkEndpoint) => void
   removeJoint: (id: string) => void
   updateJoint: (id: string, patch: Partial<Pick<Joint, 'type' | 'offset' | 'axis'>>) => void
   updateToolOffset: (offset: Vec3) => void
-  startLinkPlacement: () => void
-  cancelLinkPlacement: () => void
-  pickLinkEndpoint: (endpoint: LinkEndpoint) => void
   updateLink: (id: string, patch: Partial<Pick<Link, 'from' | 'to'>>) => void
   removeLink: (id: string) => void
   setConvention: (convention: DHConvention) => void
@@ -120,73 +111,70 @@ export const useAppStore = create<AppState>((set) => ({
   project: initial.project,
   q: initial.q,
   selection: firstJointSelection(initial.project),
-  draft: null,
-  placement: null,
-  linkPickState: null,
+  contextMenu: null,
+  linkPick: null,
   viewRequest: null,
   snapshotNonce: 0,
 
   selectJoint: (id) =>
     set({
       selection: id ? { kind: 'joint', id } : null,
-      draft: null,
-      placement: null,
-      linkPickState: null,
+      contextMenu: null,
+      linkPick: null,
     }),
 
   selectLink: (id) =>
     set({
       selection: { kind: 'link', id },
-      draft: null,
-      placement: null,
-      linkPickState: null,
+      contextMenu: null,
+      linkPick: null,
     }),
 
-  beginAdd: (type) =>
-    set({
-      placement: type,
-      draft: null,
-      linkPickState: null,
-    }),
+  openContextMenu: (menu) => set({ contextMenu: menu }),
 
-  cancelPlacement: () => set({ placement: null, draft: null }),
+  closeContextMenu: () => set({ contextMenu: null }),
 
-  setDraftFromSurface: (input) =>
+  placeJointFromMenu: (type) =>
     set((state) => {
-      if (!state.placement) return {}
-      return {
-        draft: {
-          type: state.placement,
-          parentIndex: input.parentIndex,
-          offset: input.offset,
-          axis: input.axis,
-          source: input.source,
-        },
-      }
-    }),
-
-  updateDraft: (patch) =>
-    set((state) => (state.draft ? { draft: { ...state.draft, ...patch } } : {})),
-
-  cancelDraft: () => set({ draft: null, placement: null }),
-
-  confirmDraft: () =>
-    set((state) => {
-      const draft = state.draft
-      if (!draft) return {}
+      const ctx = state.contextMenu
+      if (!ctx) return {}
+      const t = ctx.target
+      if (t.kind === 'ee' || t.offset === undefined || t.axis === undefined) return {}
+      const parentIndex = t.kind === 'base' ? -1 : (t.parentIndex ?? -1)
       const id = nextJointId(state.project)
-      const joint: Joint = {
-        id,
-        type: draft.type,
-        offset: draft.offset,
-        axis: draft.axis,
-      }
-      // Keep `placement` armed so clicks can keep placing in series.
+      const joint: Joint = { id, type, offset: t.offset, axis: t.axis }
       return {
-        project: insertJoint(state.project, draft.parentIndex, joint),
+        project: insertJoint(state.project, parentIndex, joint),
         q: { ...state.q, [id]: 0 },
         selection: { kind: 'joint', id },
-        draft: null,
+        contextMenu: null,
+        linkPick: null,
+      }
+    }),
+
+  startLinkFromMenu: () =>
+    set((state) => {
+      const ctx = state.contextMenu
+      if (!ctx) return {}
+      return {
+        linkPick: { from: ctx.target.endpoint },
+        selection: null,
+        contextMenu: null,
+      }
+    }),
+
+  cancelLinkPick: () => set({ linkPick: null }),
+
+  pickLinkEndpoint: (endpoint) =>
+    set((state) => {
+      const lp = state.linkPick
+      if (!lp) return {}
+      if (endpoint === lp.from) return {}
+      const link = makeLink(state.project.links, lp.from, endpoint)
+      return {
+        project: { ...state.project, links: [...state.project.links, link] },
+        selection: { kind: 'link', id: link.id },
+        linkPick: null,
       }
     }),
 
@@ -220,31 +208,6 @@ export const useAppStore = create<AppState>((set) => ({
       project: { ...state.project, tool: { offset } },
     })),
 
-  startLinkPlacement: () =>
-    set({
-      linkPickState: { stage: 'from' },
-      placement: null,
-      draft: null,
-    }),
-
-  cancelLinkPlacement: () => set({ linkPickState: null }),
-
-  pickLinkEndpoint: (endpoint) =>
-    set((state) => {
-      const lp = state.linkPickState
-      if (!lp) return {}
-      if (lp.stage === 'from') {
-        return { linkPickState: { stage: 'to', from: endpoint } }
-      }
-      if (endpoint === lp.from) return {}
-      const link = makeLink(state.project.links, lp.from, endpoint)
-      return {
-        project: { ...state.project, links: [...state.project.links, link] },
-        selection: { kind: 'link', id: link.id },
-        linkPickState: null,
-      }
-    }),
-
   updateLink: (id, patch) =>
     set((state) => ({
       project: {
@@ -277,9 +240,8 @@ export const useAppStore = create<AppState>((set) => ({
         project,
         q: {},
         selection: firstJointSelection(project),
-        draft: null,
-        placement: null,
-        linkPickState: null,
+        contextMenu: null,
+        linkPick: null,
       }
     }),
 
@@ -288,9 +250,8 @@ export const useAppStore = create<AppState>((set) => ({
       project,
       q: {},
       selection: firstJointSelection(project),
-      draft: null,
-      placement: null,
-      linkPickState: null,
+      contextMenu: null,
+      linkPick: null,
     }),
 
   setView: (view) =>
@@ -317,24 +278,3 @@ useAppStore.subscribe((state) => {
     }
   }, 200)
 })
-
-export const DRAFT_JOINT_ID = '__draft__'
-
-/** The chain as it will look if the pending draft joint is confirmed. */
-export function usePreviewProject(): { project: Project; draftId: string | null } {
-  const project = useAppStore((s) => s.project)
-  const draft = useAppStore((s) => s.draft)
-  return useMemo(() => {
-    if (!draft) return { project, draftId: null }
-    const joint: Joint = {
-      id: DRAFT_JOINT_ID,
-      type: draft.type,
-      offset: draft.offset,
-      axis: draft.axis,
-    }
-    return {
-      project: insertJoint(project, draft.parentIndex, joint),
-      draftId: DRAFT_JOINT_ID,
-    }
-  }, [project, draft])
-}

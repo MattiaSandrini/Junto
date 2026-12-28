@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { useAppStore, usePreviewProject, type ViewName } from './store'
+import { useAppStore, type ViewName } from './store'
 import { JuntoScene } from './scene/JuntoScene'
 import { CameraRig, SnapshotBridge } from './scene/CameraRig'
 import { sketchFK, PRESET_NAMES, parseProject, type PresetName, type Project } from './domain/sketch'
@@ -185,9 +185,7 @@ function TopBar() {
 function ChainPanel() {
   const project = useAppStore((s) => s.project)
   const selection = useAppStore((s) => s.selection)
-  const draft = useAppStore((s) => s.draft)
   const selectJoint = useAppStore((s) => s.selectJoint)
-  const beginAdd = useAppStore((s) => s.beginAdd)
   const removeJoint = useAppStore((s) => s.removeJoint)
 
   return (
@@ -203,7 +201,7 @@ function ChainPanel() {
               type="button"
               className={`chain-row${
                 selection?.kind === 'joint' && selection.id === joint.id ? ' selected' : ''
-              }${draft && draft.parentIndex === index ? ' parent-hint' : ''}`}
+              }`}
               onClick={() => selectJoint(joint.id)}
             >
               <span className={`badge ${joint.type}`}>{joint.type === 'revolute' ? 'R' : 'P'}</span>
@@ -225,17 +223,12 @@ function ChainPanel() {
           </li>
         ))}
         {project.joints.length === 0 && (
-          <li className="empty">No joints yet. Add one below.</li>
+          <li className="empty">No joints yet. Right-click the base plate to add one.</li>
         )}
       </ul>
-      <div className="row gap">
-        <button className="btn accent" type="button" onClick={() => beginAdd('revolute')}>
-          + Revolute
-        </button>
-        <button className="btn accent2" type="button" onClick={() => beginAdd('prismatic')}>
-          + Prismatic
-        </button>
-      </div>
+      <p className="hint">
+        Right-click the base plate or a joint in the 3D view to add a joint or a link.
+      </p>
     </section>
   )
 }
@@ -244,16 +237,12 @@ function LinksPanel() {
   const project = useAppStore((s) => s.project)
   const selection = useAppStore((s) => s.selection)
   const selectLink = useAppStore((s) => s.selectLink)
-  const startLinkPlacement = useAppStore((s) => s.startLinkPlacement)
   const removeLink = useAppStore((s) => s.removeLink)
 
   return (
     <section className="panel">
       <div className="panel-head">
         <h2>Links</h2>
-        <button className="btn small" type="button" onClick={startLinkPlacement}>
-          + Link
-        </button>
       </div>
       <ul className="chain-list">
         {project.links.map((link, i) => (
@@ -285,7 +274,7 @@ function LinksPanel() {
           </li>
         ))}
         {project.links.length === 0 && (
-          <li className="empty">No links. Add one to connect two endpoints.</li>
+          <li className="empty">No links yet. Right-click an object to add one.</li>
         )}
       </ul>
       <p className="hint">
@@ -317,140 +306,78 @@ function EndpointSelect({
   )
 }
 
-function AddJointPanel() {
-  const draft = useAppStore((s) => s.draft)
-  const project = useAppStore((s) => s.project)
-  const updateDraft = useAppStore((s) => s.updateDraft)
-  const confirmDraft = useAppStore((s) => s.confirmDraft)
-  const cancelDraft = useAppStore((s) => s.cancelDraft)
+function ContextMenu() {
+  const menu = useAppStore((s) => s.contextMenu)
+  const closeContextMenu = useAppStore((s) => s.closeContextMenu)
+  const placeJointFromMenu = useAppStore((s) => s.placeJointFromMenu)
+  const startLinkFromMenu = useAppStore((s) => s.startLinkFromMenu)
 
-  if (!draft) return null
-  const isBase = draft.parentIndex === -1
-  const newIndex = draft.parentIndex + 2
-  const appended = draft.parentIndex >= project.joints.length - 1
+  useEffect(() => {
+    if (!menu) return
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null
+      if (el && el.closest('.context-menu')) return
+      closeContextMenu()
+    }
+    window.addEventListener('pointerdown', onDown)
+    return () => window.removeEventListener('pointerdown', onDown)
+  }, [menu, closeContextMenu])
 
+  if (!menu) return null
+  const t = menu.target
+  const canJoints = t.kind !== 'ee'
   return (
-    <section className="panel draft-panel">
-      <div className="panel-head">
-        <h2>New {draft.type} joint</h2>
-        <span className="muted">→ J{newIndex}</span>
+    <div
+      className="context-menu"
+      style={{ left: menu.x, top: menu.y }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="context-title">
+        {t.label}
+        {t.surface ? ` · ${t.surface}` : ''}
       </div>
-
-      {draft.source && (
-        <p className="hint">
-          Placed on {draft.source}: snapped to the face center, axis along the face normal.
-          Tweak the values below if needed.
-        </p>
+      {canJoints && (
+        <>
+          <button
+            type="button"
+            className="context-item"
+            onClick={() => placeJointFromMenu('revolute')}
+          >
+            Add revolute joint
+          </button>
+          <button
+            type="button"
+            className="context-item"
+            onClick={() => placeJointFromMenu('prismatic')}
+          >
+            Add prismatic joint
+          </button>
+          <div className="context-sep" />
+        </>
       )}
-
-      {draft.source && (
-        <p className="hint">
-          Placed on {draft.source}: snapped to the face center, axis along the face normal.
-          Tweak the values below if needed.
-        </p>
-      )}
-
-      <div className="subhead">Attach to</div>
-      <select
-        className="full"
-        value={draft.parentIndex}
-        onChange={(e) => updateDraft({ parentIndex: Number(e.target.value) })}
-      >
-        <option value={-1}>Base (world frame)</option>
-        {project.joints.map((joint, index) => (
-          <option key={joint.id} value={index}>
-            J{index + 1} · {joint.type}
-          </option>
-        ))}
-      </select>
-
-      <div className="subhead">Offset ({isBase ? 'base frame' : 'parent frame'})</div>
-      <Vec3Fields value={draft.offset} onChange={(offset) => updateDraft({ offset })} />
-
-      <div className="subhead">Axis ({isBase ? 'base frame' : 'parent frame'})</div>
-      <Vec3Fields value={draft.axis} onChange={(axis) => updateDraft({ axis })} />
-      <div className="row gap wrap mt">
-        <button className="btn small" type="button" onClick={() => updateDraft({ axis: [0, 0, 1] })}>
-          Axis Z
-        </button>
-        <button className="btn small" type="button" onClick={() => updateDraft({ axis: [1, 0, 0] })}>
-          Axis X
-        </button>
-        <button className="btn small" type="button" onClick={() => updateDraft({ axis: [0, 1, 0] })}>
-          Axis Y
-        </button>
-        <button
-          className="btn small"
-          type="button"
-          onClick={() => updateDraft({ axis: [-draft.axis[0], -draft.axis[1], -draft.axis[2]] })}
-        >
-          Flip
-        </button>
-      </div>
-
-      <p className="hint">
-        {isBase && project.joints.length === 0
-          ? 'This will be the first joint, attached to the base frame.'
-          : isBase
-            ? 'Inserted at the start of the chain, before J1: all existing joints become its children.'
-            : appended
-              ? `Appended to the end of the chain as J${newIndex}.`
-              : `Inserted after J${draft.parentIndex + 1}. Downstream joints stay attached and move with the new joint.`}{' '}
-        The green preview shows the result before you confirm.
-      </p>
-
-      <div className="row gap mt">
-        <button className="btn accent" type="button" onClick={confirmDraft}>
-          Add joint
-        </button>
-        <button className="btn" type="button" onClick={cancelDraft}>
-          Cancel
-        </button>
-      </div>
-    </section>
-  )
-}
-
-function PlacementPanel() {
-  const placement = useAppStore((s) => s.placement)
-  const cancelPlacement = useAppStore((s) => s.cancelPlacement)
-  if (!placement) return null
-  return (
-    <section className="panel draft-panel">
-      <div className="panel-head">
-        <h2>Place {placement} joint</h2>
-      </div>
-      <p className="hint">
-        Click a surface in the 3D view: the base plate, or a face/side of an existing joint.
-        The new joint snaps to the face center with its axis along the face normal; you can
-        still adjust it before confirming. The mode stays armed after each joint.
-      </p>
-      <div className="row gap mt">
-        <button className="btn" type="button" onClick={cancelPlacement}>
-          Done
-        </button>
-      </div>
-    </section>
+      <button type="button" className="context-item" onClick={startLinkFromMenu}>
+        Add link from {t.label}
+      </button>
+    </div>
   )
 }
 
 function LinkPickPanel() {
   const project = useAppStore((s) => s.project)
-  const linkPickState = useAppStore((s) => s.linkPickState)
-  const cancelLinkPlacement = useAppStore((s) => s.cancelLinkPlacement)
-  if (!linkPickState) return null
+  const linkPick = useAppStore((s) => s.linkPick)
+  const cancelLinkPick = useAppStore((s) => s.cancelLinkPick)
+  if (!linkPick) return null
   return (
     <section className="panel draft-panel">
       <div className="panel-head">
         <h2>New link</h2>
       </div>
       <p className="hint">
-        {linkPickState.stage === 'from'
-          ? 'Click the first endpoint in the 3D view: the base plate, a joint, or the end effector.'
-          : `From ${endpointLabel(project, linkPickState.from)}. Now click the second endpoint (base, a joint, or the end effector).`}
+        From {endpointLabel(project, linkPick.from)}. Click the second endpoint in the 3D
+        view: the base plate, a joint, or the end effector.
       </p>
       <div className="row gap mt">
-        <button className="btn" type="button" onClick={cancelLinkPlacement}>
+        <button className="btn" type="button" onClick={cancelLinkPick}>
           Cancel
         </button>
       </div>
@@ -583,9 +510,8 @@ function ConfigPanel() {
   const q = useAppStore((s) => s.q)
   const setQ = useAppStore((s) => s.setQ)
   const resetQ = useAppStore((s) => s.resetQ)
-  const preview = usePreviewProject()
 
-  const ee = useMemo(() => sketchFK(preview.project, q).eeOrigin, [preview.project, q])
+  const ee = useMemo(() => sketchFK(project, q).eeOrigin, [project, q])
 
   return (
     <section className="panel config">
@@ -672,23 +598,19 @@ function ViewBar() {
 }
 
 export default function App() {
-  const draft = useAppStore((s) => s.draft)
-  const placement = useAppStore((s) => s.placement)
-  const linkPickState = useAppStore((s) => s.linkPickState)
+  const linkPick = useAppStore((s) => s.linkPick)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       const s = useAppStore.getState()
-      if (s.draft) s.cancelDraft()
-      else if (s.placement) s.cancelPlacement()
-      else if (s.linkPickState) s.cancelLinkPlacement()
+      if (s.linkPick) s.cancelLinkPick()
+      else s.closeContextMenu()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const placing = Boolean(draft || placement || linkPickState)
   return (
     <div className="app">
       <TopBar />
@@ -696,20 +618,15 @@ export default function App() {
         <aside className="sidebar">
           <ChainPanel />
           <LinksPanel />
-          {draft ? (
-            <AddJointPanel />
-          ) : placement ? (
-            <PlacementPanel />
-          ) : linkPickState ? (
-            <LinkPickPanel />
-          ) : (
-            <Inspector />
-          )}
+          {linkPick ? <LinkPickPanel /> : <Inspector />}
         </aside>
-        <main className={`viewport${placing ? ' placing' : ''}`}>
+        <main className={`viewport${linkPick ? ' placing' : ''}`}>
           <Canvas
             gl={{ preserveDrawingBuffer: true, antialias: true }}
             camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}
+            onCreated={({ gl }) => {
+              gl.domElement.addEventListener('contextmenu', (e) => e.preventDefault())
+            }}
           >
             <color attach="background" args={['#101216']} />
             <ambientLight intensity={0.55} />
@@ -721,6 +638,7 @@ export default function App() {
             <OrbitControls makeDefault enableDamping={false} target={[0, 0.28, 0]} />
           </Canvas>
           <ViewBar />
+          <ContextMenu />
         </main>
         <aside className="rightbar">
           <ConfigPanel />
