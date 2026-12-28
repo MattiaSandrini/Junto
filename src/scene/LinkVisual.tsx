@@ -18,7 +18,8 @@ import {
   type Mat4,
   type Vec3,
 } from '../domain/math'
-import { HIGHLIGHT, localPoint, type MenuOpener } from './helpers'
+import { localPoint, type MenuOpener } from './helpers'
+import { SCENE } from './palette'
 import type { PoseProp } from './transform'
 import { DEFAULT_RAYCAST, NO_RAYCAST } from './raycast'
 
@@ -78,9 +79,12 @@ export function LinkVisual({
 
   const litSide = activeSurface === 'side' || hover === 'side'
   const litEnd = activeSurface === 'end' || hover === 'end'
-  const baseColor = neutral ? '#8c9c91' : selected ? '#2547e8' : '#22302a'
-  const colorFor = (lit: boolean) => (neutral ? '#8c9c91' : lit ? HIGHLIGHT : baseColor)
-  const glow = (lit: boolean) => (neutral ? 0 : lit ? 0.6 : selected ? 0.35 : 0)
+  const baseColor = neutral ? SCENE.neutral : selected ? SCENE.accent : SCENE.slate
+  const colorFor = (lit: boolean) =>
+    neutral ? SCENE.neutral : lit ? SCENE.accent : baseColor
+  const emissiveFor = (lit: boolean) =>
+    neutral ? '#000000' : lit ? SCENE.accent : selected ? SCENE.accent : '#000000'
+  const glow = (lit: boolean) => (neutral ? 0 : lit ? 0.45 : selected ? 0.22 : 0)
 
   return (
     <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>
@@ -98,12 +102,12 @@ export function LinkVisual({
         <cylinderGeometry args={[LINK_RADIUS, LINK_RADIUS, len, 20, 1, true]} />
         <meshStandardMaterial
           color={colorFor(litSide)}
-          emissive={neutral ? '#000000' : litSide ? HIGHLIGHT : '#2547e8'}
+          emissive={emissiveFor(litSide)}
           emissiveIntensity={glow(litSide)}
-          roughness={neutral ? 0.65 : 0.45}
-          metalness={neutral ? 0.05 : 0.15}
+          roughness={neutral ? 0.65 : 0.5}
+          metalness={neutral ? 0 : 0.05}
           transparent={neutral}
-          opacity={neutral ? 0.36 : 1}
+          opacity={neutral ? 0.32 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -122,12 +126,12 @@ export function LinkVisual({
         <circleGeometry args={[LINK_RADIUS, 20]} />
         <meshStandardMaterial
           color={colorFor(litEnd)}
-          emissive={neutral ? '#000000' : litEnd ? HIGHLIGHT : '#2547e8'}
+          emissive={emissiveFor(litEnd)}
           emissiveIntensity={glow(litEnd)}
-          roughness={neutral ? 0.65 : 0.45}
-          metalness={neutral ? 0.05 : 0.15}
+          roughness={neutral ? 0.65 : 0.5}
+          metalness={neutral ? 0 : 0.05}
           transparent={neutral}
-          opacity={neutral ? 0.36 : 1}
+          opacity={neutral ? 0.32 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -137,12 +141,12 @@ export function LinkVisual({
         <circleGeometry args={[LINK_RADIUS, 20]} />
         <meshStandardMaterial
           color={baseColor}
-          emissive={neutral ? '#000000' : '#2547e8'}
-          emissiveIntensity={neutral ? 0 : selected ? 0.35 : 0}
-          roughness={neutral ? 0.65 : 0.45}
-          metalness={neutral ? 0.05 : 0.15}
+          emissive={neutral ? '#000000' : selected ? SCENE.accent : '#000000'}
+          emissiveIntensity={neutral ? 0 : selected ? 0.22 : 0}
+          roughness={neutral ? 0.65 : 0.5}
+          metalness={neutral ? 0 : 0.05}
           transparent={neutral}
-          opacity={neutral ? 0.36 : 1}
+          opacity={neutral ? 0.32 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />

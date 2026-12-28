@@ -34,23 +34,24 @@ export type { ActiveTab, ContextMenuState, MenuTarget, Selection, ViewName } fro
 interface AppState {
   project: Project
   q: Record<string, number>
+  /** Preset the project was loaded from, null for imported/hand-built projects. */
+  presetName: PresetName | null
   activeTab: ActiveTab
   /** True only after the user runs DH check; editing frames resets it. */
   framesChecked: boolean
   /** Rotate tool: show the orientation rings by default. */
   showFrameRings: boolean
   /** Show numeric link lengths instead of symbolic L_i labels (off by default). */
-  numericLengths: boolean
   /** Frames hidden from the 3D viewport only (DH computation unchanged). */
   hiddenFrameIds: string[]
   selection: Selection | null
   contextMenu: ContextMenuState | null
   viewRequest: { view: ViewName; nonce: number } | null
   snapshotNonce: number
+  snapshotMode: 'all' | 'ends'
   setActiveTab: (tab: ActiveTab) => void
   checkFrames: () => void
   toggleFrameRings: () => void
-  setNumericLengths: (show: boolean) => void
   toggleFrameVisibility: (id: string) => void
   setHiddenFrames: (ids: string[]) => void
   selectJoint: (id: string | null) => void
@@ -78,13 +79,16 @@ interface AppState {
   loadPreset: (name: PresetName) => void
   setProject: (project: Project) => void
   setView: (view: ViewName) => void
-  requestSnapshot: () => void
+  requestSnapshot: (mode?: 'all' | 'ends') => void
 }
 
-const initial = loadStored() ?? (() => {
+const stored = loadStored()
+const initial = stored ?? (() => {
   const project = createPreset('2R planar')
   return { project, q: {} as Record<string, number> }
 })()
+
+const initialPreset: PresetName | null = stored ? null : '2R planar'
 
 const firstJointSelection = (project: Project): Selection | null => {
   const first = project.joints[0]
@@ -126,15 +130,16 @@ const selectionAfterJointRemoval = (project: Project, selection: Selection | nul
 export const useAppStore = create<AppState>((set) => ({
   project: initial.project,
   q: initial.q,
+  presetName: initialPreset,
   activeTab: 'builder',
   framesChecked: false,
   showFrameRings: true,
-  numericLengths: false,
   hiddenFrameIds: [],
   selection: firstJointSelection(initial.project),
   contextMenu: null,
   viewRequest: null,
   snapshotNonce: 0,
+  snapshotMode: 'all',
 
   setActiveTab: (tab) =>
     set((state) => ({
@@ -149,7 +154,6 @@ export const useAppStore = create<AppState>((set) => ({
   toggleFrameRings: () =>
     set((state) => ({ showFrameRings: !state.showFrameRings })),
 
-  setNumericLengths: (show) => set({ numericLengths: show }),
 
   toggleFrameVisibility: (id) =>
     set((state) => ({
@@ -320,6 +324,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         project,
         q: {},
+        presetName: null,
         framesChecked: false,
         hiddenFrameIds: [],
         selection: selectionForTab(project, state.activeTab),
@@ -403,6 +408,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         project,
         q: {},
+        presetName: name,
         framesChecked: false,
         hiddenFrameIds: [],
         selection: selectionForTab(project, state.activeTab),
@@ -414,6 +420,7 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({
       project,
       q: {},
+      presetName: null,
       framesChecked: false,
       hiddenFrameIds: [],
       selection: selectionForTab(project, state.activeTab),
@@ -425,8 +432,13 @@ export const useAppStore = create<AppState>((set) => ({
       viewRequest: { view, nonce: (state.viewRequest?.nonce ?? 0) + 1 },
     })),
 
-  requestSnapshot: () =>
-    set((state) => ({ snapshotNonce: state.snapshotNonce + 1 })),
+  requestSnapshot: (mode = 'all') =>
+    set((state) => ({
+      snapshotNonce: state.snapshotNonce + 1,
+      snapshotMode: mode,
+      selection: null,
+      contextMenu: null,
+    })),
 }))
 
 useAppStore.subscribe((state) => {

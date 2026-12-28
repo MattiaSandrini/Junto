@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Color, Vector3 } from 'three'
+import { Color, Vector2, Vector3 } from 'three'
 import { useAppStore, type ViewName } from '../store'
 import { sketchFK, type Project } from '../domain/sketch'
 import type { Vec3 } from '../domain/math'
-import { drawFooter, drawSnapshotAnnotations, isCompactProject, type ScreenPoint } from './snapshotAnnotations'
+import { drawFooter, drawSnapshotAnnotations, type ScreenPoint } from './snapshotAnnotations'
 
 interface ControlsLike {
   target: Vector3
@@ -48,6 +48,34 @@ function modelBounds(project: Project, q: Record<string, number>): { center: Vec
   return { center, radius }
 }
 
+// Left table stack and right (Frames) column measured in CSS pixels at 1440px:
+// the visible viewport is shifted right when only the left stack is present.
+const LEFT_STACK_PX = 282
+const RIGHT_COLUMN_PX = 356
+
+/** Lateral pixel offset of the free viewport centre relative to the sheet centre. */
+function lateralShiftPx(tab: string): number {
+  return (LEFT_STACK_PX - (tab === 'frames' ? RIGHT_COLUMN_PX : 0)) / 2
+}
+
+/** Pans camera + target sideways so the robot sits in the free viewport centre. */
+function applyLateralShift(
+  camera: { position: Vector3; fov?: number },
+  target: Vector3,
+  theta: number,
+  dist: number,
+  shiftPx: number,
+  viewportH: number,
+) {
+  if (Math.abs(shiftPx) < 0.5 || viewportH < 2) return
+  const fov = (camera.fov ?? 45) * (Math.PI / 180)
+  const worldPerPx = (2 * dist * Math.tan(fov / 2)) / viewportH
+  const right = new Vector3(Math.cos(theta), 0, -Math.sin(theta))
+  const shift = right.multiplyScalar(-shiftPx * worldPerPx)
+  target.add(shift)
+  camera.position.add(shift)
+}
+
 export function CameraRig() {
   const viewRequest = useAppStore((s) => s.viewRequest)
   const project = useAppStore((s) => s.project)
@@ -88,6 +116,14 @@ export function CameraRig() {
       Math.sin(phi) * Math.cos(theta),
     ).multiplyScalar(dist)
     camera.position.copy(target).add(offset)
+    applyLateralShift(
+      camera as unknown as { position: Vector3; fov?: number },
+      target,
+      theta,
+      dist,
+      lateralShiftPx(state.activeTab),
+      s.height,
+    )
     c.target.copy(target)
     c.update()
     invalidate()
@@ -120,11 +156,22 @@ export function CameraRig() {
       Math.cos(phi),
       Math.sin(phi) * Math.cos(theta),
     ).multiplyScalar(dist)
+    const toTarget = target.clone()
+    const toPos = target.clone().add(offset)
+    const shift = lateralShiftPx(useAppStore.getState().activeTab)
+    if (Math.abs(shift) >= 0.5 && size.height >= 2) {
+      const fov = ((camera as unknown as { fov?: number }).fov ?? 45) * (Math.PI / 180)
+      const worldPerPx = (2 * dist * Math.tan(fov / 2)) / size.height
+      const right = new Vector3(Math.cos(theta), 0, -Math.sin(theta))
+      const pan = right.multiplyScalar(-shift * worldPerPx)
+      toTarget.add(pan)
+      toPos.add(pan)
+    }
     anim.current = {
       fromPos: camera.position.clone(),
-      toPos: target.clone().add(offset),
+      toPos,
       fromTarget: controls.target.clone(),
-      toTarget: target,
+      toTarget,
       start: performance.now(),
     }
   }, [viewRequest, project, q, camera, controls, size])
@@ -175,6 +222,7 @@ export function SnapshotBridge() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
+  const snapshotMode = useAppStore((s) => s.snapshotMode)
   const last = useRef(0)
 
   useEffect(() => {
@@ -189,12 +237,19 @@ export function SnapshotBridge() {
       }
     })
     scene.background = new Color('#ffffff')
+
+    // Export at ~2560 px wide regardless of the on-screen canvas buffer.
+    const prevRatio = gl.getPixelRatio()
+    const prevSize = gl.getSize(new Vector2())
+    const cssW = Math.max(1, gl.domElement.clientWidth)
+    const exportRatio = Math.max(1, 3840 / cssW) * prevRatio
+    gl.setPixelRatio(exportRatio)
+    gl.setSize(prevSize.x, prevSize.y, false)
     gl.render(scene, camera)
 
     const source = gl.domElement
     const scale = source.width / Math.max(1, source.clientWidth)
-    const compact = isCompactProject(project)
-    const band = Math.round((compact ? 118 : 60) * scale)
+    const band = Math.round(70 * scale)
     const out = document.createElement('canvas')
     out.width = source.width
     out.height = source.height + band
@@ -217,10 +272,12 @@ export function SnapshotBridge() {
       }
     }
     camera.updateMatrixWorld()
-    drawSnapshotAnnotations(ctx, scale, projectPoint, project, q, source.height)
-    drawFooter(ctx, out.width, source.height, band, scale, project, q, compact)
+    drawSnapshotAnnotations(ctx, scale, projectPoint, project, q, source.height, snapshotMode)
+    drawFooter(ctx, out.width, source.height, band, scale, project, q)
     const dataUrl = out.toDataURL('image/jpeg', 0.92)
 
+    gl.setPixelRatio(prevRatio)
+    gl.setSize(prevSize.x, prevSize.y, false)
     scene.background = previous
     for (const h of hidden) h.obj.visible = h.was
     gl.render(scene, camera)
@@ -229,7 +286,7 @@ export function SnapshotBridge() {
     a.href = dataUrl
     a.download = `junto-view-${stamp}.jpg`
     a.click()
-  }, [snapshot, gl, scene, camera, project, q])
+  }, [snapshot, gl, scene, camera, project, q, snapshotMode])
 
   return null
 }

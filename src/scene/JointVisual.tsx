@@ -15,6 +15,7 @@ import {
 } from '../domain/attach'
 import type { Vec3 } from '../domain/math'
 import { axisLabel, HIGHLIGHT, localPoint, type MenuOpener } from './helpers'
+import { SCENE } from './palette'
 import type { PoseProp } from './transform'
 
 const PRISMATIC_FACES = ['+X', '−X', '+Y', '−Y', '+Z', '−Z'] as const
@@ -27,16 +28,16 @@ const ROTATION_ARROW_START = -Math.PI * 0.75
 const ROTATION_ARROW_ARC = Math.PI * 1.5
 const ROTATION_ARROW_END = ROTATION_ARROW_START + ROTATION_ARROW_ARC
 const ROTATION_ARROW_Z = REVOLUTE_HALF_HEIGHT + 0.012
-const ROTATION_ARROW_COLOR = '#1c241f'
+const ROTATION_ARROW_COLOR = SCENE.ink
 
 const NEUTRAL = {
-  color: '#8b9a90',
+  color: SCENE.neutral,
   emissive: '#000000',
   emissiveIntensity: 0,
   roughness: 0.7,
-  metalness: 0.05,
+  metalness: 0,
   transparent: true,
-  opacity: 0.36,
+  opacity: 0.34,
   depthWrite: false,
 } as const
 
@@ -73,7 +74,7 @@ export function JointVisual({
   }
   const leave = () => setHover(null)
   const isLit = (surface: string) => activeSurface === surface || hover === surface
-  const emissiveIntensity = selected ? 0.28 : 0.06
+  const emissiveIntensity = selected ? 0.16 : 0
 
   const stopClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation()
@@ -133,18 +134,18 @@ export function JointVisual({
   }
 
   if (joint.type === 'revolute') {
-    const mainColor = selected ? '#ff8a4d' : '#f2571d'
-    const arrowColor = neutral ? '#7b887e' : selected ? '#2547e8' : ROTATION_ARROW_COLOR
+    const mainColor = selected ? SCENE.accent : SCENE.jointBody
+    const arrowColor = neutral ? SCENE.neutral : selected ? SCENE.accent : ROTATION_ARROW_COLOR
 
     const faceProps = (surface: string) => {
       if (neutral) return { ...NEUTRAL }
       const lit = isLit(surface)
       return {
         color: lit ? HIGHLIGHT : mainColor,
-        emissive: lit ? HIGHLIGHT : '#f2571d',
-        emissiveIntensity: lit ? 0.6 : emissiveIntensity,
-        roughness: 0.35,
-        metalness: 0.2,
+        emissive: lit ? SCENE.accent : selected ? SCENE.accent : '#000000',
+        emissiveIntensity: lit ? 0.45 : emissiveIntensity,
+        roughness: 0.55,
+        metalness: 0.05,
         transparent: false,
         opacity: 1,
         depthWrite: true,
@@ -153,12 +154,6 @@ export function JointVisual({
 
     return (
       <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>
-        {selected && !neutral && (
-          <mesh raycast={NO_RAYCAST}>
-            <torusGeometry args={[REVOLUTE_RADIUS + 0.058, 0.013, 8, 48]} />
-            <meshBasicMaterial color="#2547e8" toneMapped={false} />
-          </mesh>
-        )}
         <mesh raycast={disableRaycast}
           rotation={[Math.PI / 2, 0, 0]}
           onClick={stopClick}
@@ -195,14 +190,14 @@ export function JointVisual({
         <mesh raycast={disableRaycast} onClick={stopClick} onContextMenu={stopContext}>
           <sphereGeometry args={[JOINT_HANDLE_RADIUS, 16, 16]} />
           <meshStandardMaterial
-            color={neutral ? '#93a096' : '#f1f4ee'}
+            color={neutral ? SCENE.jointRailEnd : SCENE.jointCap}
             roughness={0.4}
             transparent={neutral}
             opacity={neutral ? 0.4 : 1}
             depthWrite={!neutral}
           />
         </mesh>
-        <group position={[0, 0, ROTATION_ARROW_Z]}>
+        <group name="junto-export-hide" position={[0, 0, ROTATION_ARROW_Z]}>
           <mesh raycast={NO_RAYCAST} rotation={[0, 0, ROTATION_ARROW_START]}>
             <torusGeometry
               args={[ROTATION_ARROW_RADIUS, 0.011, 8, 48, ROTATION_ARROW_ARC]}
@@ -238,15 +233,9 @@ export function JointVisual({
     )
   }
 
-  const blockColor = selected ? '#ff8a4d' : '#f2571d'
+  const blockColor = selected ? SCENE.accent : SCENE.jointBody
   return (
     <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>
-      {selected && !neutral && (
-        <mesh raycast={NO_RAYCAST}>
-          <torusGeometry args={[PRISMATIC_HALF_WIDTH * 2.5, 0.013, 8, 36]} />
-          <meshBasicMaterial color="#2547e8" toneMapped={false} />
-        </mesh>
-      )}
       {/* sliding axis/rail moves with the joint variable q; the block stays fixed */}
       <group position={[0, 0, q]}>
         <mesh raycast={disableRaycast}
@@ -260,8 +249,9 @@ export function JointVisual({
             {...(neutral
               ? NEUTRAL
               : {
-                  color: '#7a887e',
-                  roughness: 0.45,
+                  color: SCENE.jointRail,
+                  roughness: 0.5,
+                  metalness: 0.05,
                   transparent: false,
                   opacity: 1,
                   depthWrite: true,
@@ -288,9 +278,9 @@ export function JointVisual({
             >
               <circleGeometry args={[RAIL_END_RADIUS, 20]} />
               <meshStandardMaterial
-                color={neutral ? NEUTRAL.color : lit ? HIGHLIGHT : '#a3aea5'}
+                color={neutral ? NEUTRAL.color : lit ? HIGHLIGHT : SCENE.jointRailEnd}
                 emissive={neutral ? '#000000' : HIGHLIGHT}
-                emissiveIntensity={neutral ? 0 : lit ? 0.6 : 0}
+                emissiveIntensity={neutral ? 0 : lit ? 0.45 : 0}
                 roughness={neutral ? NEUTRAL.roughness : 0.45}
                 metalness={neutral ? NEUTRAL.metalness : 0.2}
                 transparent={neutral}
@@ -322,10 +312,10 @@ export function JointVisual({
               key={face}
               attach={`material-${index}`}
               color={neutral ? NEUTRAL.color : lit ? HIGHLIGHT : blockColor}
-              emissive={neutral ? '#000000' : lit ? HIGHLIGHT : '#f2571d'}
-              emissiveIntensity={neutral ? 0 : lit ? 0.6 : emissiveIntensity}
-              roughness={neutral ? NEUTRAL.roughness : 0.35}
-              metalness={neutral ? NEUTRAL.metalness : 0.15}
+              emissive={neutral ? '#000000' : lit ? SCENE.accent : selected ? SCENE.accent : '#000000'}
+              emissiveIntensity={neutral ? 0 : lit ? 0.45 : emissiveIntensity}
+              roughness={neutral ? NEUTRAL.roughness : 0.55}
+              metalness={neutral ? NEUTRAL.metalness : 0.05}
               transparent={neutral}
               opacity={neutral ? NEUTRAL.opacity : 1}
               depthWrite={!neutral}
@@ -337,7 +327,7 @@ export function JointVisual({
       <mesh raycast={disableRaycast} onClick={stopClick} onContextMenu={stopContext}>
         <sphereGeometry args={[JOINT_HANDLE_RADIUS, 16, 16]} />
         <meshStandardMaterial
-          color={neutral ? '#93a096' : '#f1f4ee'}
+          color={neutral ? SCENE.jointRailEnd : SCENE.jointCap}
           roughness={0.4}
           transparent={neutral}
           opacity={neutral ? 0.4 : 1}

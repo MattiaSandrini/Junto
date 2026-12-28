@@ -4,6 +4,7 @@ import type { Vec3 } from '../domain/math'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { PoseProp } from './transform'
 import { DEFAULT_RAYCAST, NO_RAYCAST } from './raycast'
+import { SCENE } from './palette'
 
 const GRIPPER_PARTS: { position: [number, number, number]; size: [number, number, number] }[] = [
   { position: [-0.015, 0, 0], size: [0.04, 0.18, 0.06] },
@@ -57,13 +58,13 @@ export function Gripper({
           >
             <boxGeometry args={part.size} />
             <meshStandardMaterial
-              color={neutral ? '#8b9a90' : selected ? '#f3c8ff' : '#d96bff'}
-              emissive={neutral ? '#000000' : '#d96bff'}
-              emissiveIntensity={neutral ? 0 : selected ? 0.55 : 0.3}
-              roughness={neutral ? 0.65 : 0.35}
-              metalness={neutral ? 0.05 : 0.2}
+              color={neutral ? SCENE.neutral : selected ? SCENE.accent : SCENE.tool}
+              emissive={neutral ? '#000000' : selected ? SCENE.accent : '#000000'}
+              emissiveIntensity={neutral ? 0 : selected ? 0.25 : 0}
+              roughness={neutral ? 0.65 : 0.5}
+              metalness={neutral ? 0 : 0.05}
               transparent={neutral}
-              opacity={neutral ? 0.36 : 1}
+              opacity={neutral ? 0.32 : 1}
               depthWrite={!neutral}
               side={neutral ? DoubleSide : FrontSide}
             />

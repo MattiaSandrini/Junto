@@ -13,6 +13,7 @@ import {
   type Vec3,
 } from '../domain/math'
 import type { PoseProp } from './transform'
+import { SCENE } from './palette'
 
 export type RingAxis = 'x' | 'y' | 'z'
 
@@ -22,9 +23,9 @@ const RING_AXES: {
   rotation: [number, number, number]
   vec: Vec3
 }[] = [
-  { name: 'x', color: '#c9302c', rotation: [0, Math.PI / 2, 0], vec: [1, 0, 0] },
-  { name: 'y', color: '#1b7247', rotation: [-Math.PI / 2, 0, 0], vec: [0, 1, 0] },
-  { name: 'z', color: '#1d4ed8', rotation: [0, 0, 0], vec: [0, 0, 1] },
+  { name: 'x', color: SCENE.axisX, rotation: [0, Math.PI / 2, 0], vec: [1, 0, 0] },
+  { name: 'y', color: SCENE.axisY, rotation: [-Math.PI / 2, 0, 0], vec: [0, 1, 0] },
+  { name: 'z', color: SCENE.axisZ, rotation: [0, 0, 0], vec: [0, 0, 1] },
 ]
 
 export function ringVector(axis: RingAxis): Vec3 {
@@ -60,7 +61,7 @@ interface DragState<T> {
   start: T
 }
 
-export interface RotationRingsProps<T> {
+interface RotationRingsProps<T> {
   pose: PoseProp
   radius: number
   step: number
@@ -87,7 +88,7 @@ export function RotationRings<T>({
   freezeFrame = false,
   tube = 0.011,
   hitTube = 0.055,
-  idleOpacity = 0.82,
+  idleOpacity = 0.62,
   start,
   onRotate,
 }: RotationRingsProps<T>) {

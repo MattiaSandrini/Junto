@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import { DoubleSide } from 'three'
 import { HIGHLIGHT } from './helpers'
+import { SCENE } from './palette'
 import { DEFAULT_RAYCAST, NO_RAYCAST } from './raycast'
 
 export function BasePlate({
@@ -30,11 +31,11 @@ export function BasePlate({
       >
         <cylinderGeometry args={[0.3, 0.34, 0.06, 40, 1, true]} />
         <meshStandardMaterial
-          color={neutral ? '#8b9a90' : '#2f3c34'}
-          roughness={neutral ? 0.7 : 0.6}
-          metalness={neutral ? 0.05 : 0.2}
+          color={neutral ? SCENE.neutral : SCENE.plateSide}
+          roughness={0.75}
+          metalness={0}
           transparent={neutral}
-          opacity={neutral ? 0.34 : 1}
+          opacity={neutral ? 0.32 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -51,13 +52,13 @@ export function BasePlate({
       >
         <circleGeometry args={[0.3, 40]} />
         <meshStandardMaterial
-          color={neutral ? '#8b9a90' : lit ? HIGHLIGHT : '#38473e'}
+          color={neutral ? SCENE.neutral : lit ? HIGHLIGHT : SCENE.plateTop}
           emissive={neutral ? '#000000' : HIGHLIGHT}
-          emissiveIntensity={neutral ? 0 : lit ? 0.45 : 0}
-          roughness={neutral ? 0.7 : 0.6}
-          metalness={neutral ? 0.05 : 0.2}
+          emissiveIntensity={neutral ? 0 : lit ? 0.4 : 0}
+          roughness={0.75}
+          metalness={0}
           transparent={neutral}
-          opacity={neutral ? 0.32 : 1}
+          opacity={neutral ? 0.3 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -65,9 +66,9 @@ export function BasePlate({
       <mesh raycast={disableRaycast} position={[0, 0, -0.06]} rotation={[Math.PI, 0, 0]} onClick={onClick}>
         <circleGeometry args={[0.34, 40]} />
         <meshStandardMaterial
-          color={neutral ? '#8b9a90' : '#1b241f'}
-          roughness={neutral ? 0.7 : 0.6}
-          metalness={neutral ? 0.05 : 0.2}
+          color={neutral ? SCENE.neutral : SCENE.plateBottom}
+          roughness={0.75}
+          metalness={0}
           transparent={neutral}
           opacity={neutral ? 0.3 : 1}
           depthWrite={!neutral}

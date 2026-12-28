@@ -24,6 +24,7 @@ import { toPose } from './transform'
 import { jointLabel, linkLabel } from '../domain/labels'
 import { AxesTriad } from './AxesTriad'
 import { BasePlate } from './BasePlate'
+import { GroundGrid } from './GroundGrid'
 import { Gripper } from './Gripper'
 import { JointVisual } from './JointVisual'
 import { LinkVisual } from './LinkVisual'
@@ -176,6 +177,7 @@ export function JuntoScene() {
           })
         }}
       />
+      <GroundGrid />
       {!framesMode && (
         <group name="junto-export-hide">
           <AxesTriad pose={IDENTITY_POSE} length={0.3} />

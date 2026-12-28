@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { SCENE } from './palette'
 import type { PoseProp } from './transform'
 
-const LABEL_COLORS = ['#b3261e', '#17703f', '#1d4ed8'] as const
+const LABEL_COLORS = [SCENE.axisX, SCENE.axisY, SCENE.axisZ] as const
 
 function makeLabelTexture(text: string, color: string): CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -10,11 +11,11 @@ function makeLabelTexture(text: string, color: string): CanvasTexture {
   canvas.height = 128
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, 128, 128)
-  ctx.font = '800 88px ui-monospace, SFMono-Regular, Menlo, monospace'
+  ctx.font = 'italic 600 88px "Source Serif 4", Georgia, serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.lineWidth = 14
-  ctx.strokeStyle = '#f1f4ee'
+  ctx.strokeStyle = SCENE.paper
   ctx.strokeText(text, 64, 68)
   ctx.fillStyle = color
   ctx.fillText(text, 64, 68)
@@ -76,15 +77,15 @@ export function AxesTriad({
     <group position={pose.position} quaternion={pose.quaternion}>
       <mesh position={[l / 2, 0, 0]} renderOrder={renderOrder}>
         <boxGeometry args={[l, 0.012, 0.012]} />
-        <meshBasicMaterial color="#c9302c" {...material} />
+        <meshBasicMaterial color={SCENE.axisX} {...material} />
       </mesh>
       <mesh position={[0, l / 2, 0]} renderOrder={renderOrder + 1}>
         <boxGeometry args={[0.012, l, 0.012]} />
-        <meshBasicMaterial color="#1b7247" {...material} />
+        <meshBasicMaterial color={SCENE.axisY} {...material} />
       </mesh>
       <mesh position={[0, 0, l / 2]} renderOrder={renderOrder + 2}>
         <boxGeometry args={[0.012, 0.012, l]} />
-        <meshBasicMaterial color="#1d4ed8" {...material} />
+        <meshBasicMaterial color={SCENE.axisZ} {...material} />
       </mesh>
       {labels && (
         <>

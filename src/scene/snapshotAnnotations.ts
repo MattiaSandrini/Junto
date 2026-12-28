@@ -7,7 +7,8 @@ import {
   type Vec3,
 } from '../domain/math'
 import { linkFrame, sketchFK, type Project } from '../domain/sketch'
-import { frameLabel, linkLabel } from '../domain/labels'
+import { frameLabel, linkLabel, subscript } from '../domain/labels'
+import { analyseFrames } from '../domain/frames'
 
 export interface ScreenPoint {
   x: number
@@ -25,7 +26,7 @@ const LABEL_TEXT = '#111827'
 const IDENTITY_MAT: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 /** Dense chains get symbol-only on-image tags and a clean parameter table below. */
-export function isCompactProject(project: Project): boolean {
+function isCompactProject(project: Project): boolean {
   return project.joints.length + project.links.length > 6
 }
 
@@ -34,7 +35,8 @@ interface PendingLabel {
   x: number
   y: number
   color: string
-  box: 'gap' | 'halo'
+  /** True when the white badge breaks an underlying line (link dimensions). */
+  gap?: boolean
   anchor?: ScreenPoint
 }
 
@@ -189,7 +191,7 @@ function drawLink(
     '#94a3b8',
     (compact ? 1.2 : 1.5) * scale,
     scale,
-    !compact,
+    false,
   )
   strokePolyline(
     ctx,
@@ -200,25 +202,25 @@ function drawLink(
     '#94a3b8',
     (compact ? 1.2 : 1.5) * scale,
     scale,
-    !compact,
+    false,
   )
   // dimension line with outward arrowheads touching the extension lines
-  strokePolyline(ctx, [pa, pb], LINK_COLOR, (compact ? 1.9 : 2.2) * scale, scale, !compact)
+  strokePolyline(ctx, [pa, pb], LINK_COLOR, (compact ? 1.9 : 2.2) * scale, scale, false)
   fillArrowHead(
     ctx,
     pa,
     { x: pa.x + ux * 2, y: pa.y + uy * 2 },
-    (compact ? 8 : 9.5) * scale,
+    (compact ? 11 : 13.5) * scale,
     LINK_COLOR,
-    !compact,
+    false,
   )
   fillArrowHead(
     ctx,
     pb,
     { x: pb.x - ux * 2, y: pb.y - uy * 2 },
-    (compact ? 8 : 9.5) * scale,
+    (compact ? 11 : 13.5) * scale,
     LINK_COLOR,
-    !compact,
+    false,
   )
 
   labels.push({
@@ -226,7 +228,7 @@ function drawLink(
     x: (pa.x + pb.x) / 2,
     y: (pa.y + pb.y) / 2,
     color: LINK_COLOR,
-    box: 'gap',
+    gap: true,
     anchor: { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 },
   })
 }
@@ -254,8 +256,8 @@ function drawFrame(
     ]
     const tip = project(tip3)
     const color = AXIS_COLORS[i]
-    strokePolyline(ctx, [origin, tip], color, (compact ? 2 : 2.9) * scale, scale, !compact)
-    fillArrowHead(ctx, tip, origin, (compact ? 6.4 : 8.5) * scale, color, !compact)
+    strokePolyline(ctx, [origin, tip], color, (compact ? 2 : 2.9) * scale, scale, false)
+    fillArrowHead(ctx, tip, origin, (compact ? 9 : 12) * scale, color, false)
     if (!compact) {
       haloText(
         ctx,
@@ -263,7 +265,7 @@ function drawFrame(
         tip.x + (tip.x - origin.x) * 0.22 + 5 * scale,
         tip.y + (tip.y - origin.y) * 0.22,
         color,
-        10 * scale,
+        13.5 * scale,
         scale,
         800,
       )
@@ -303,20 +305,46 @@ function drawNames(
 ): Rect[] {
   const rects: Rect[] = []
   for (const n of names) {
-    const fs = (compact ? 11.5 : 13) * scale
+    const fs = (compact ? 14.5 : 18) * scale
+    const subFs = fs * 0.7
+    // Frame names such as F_b are split so the trailing letter is drawn as a
+    // true lowered subscript, like the app's F<sub>e</sub> rendering.
+    const m = /^(.*)_([A-Za-z]+)$/.exec(n.text)
+    const base = m ? m[1] : n.text
+    const sub = m ? m[2] : ''
     ctx.font = `800 ${fs}px Inter, Arial, sans-serif`
-    const tw = ctx.measureText(n.text).width
+    const w1 = ctx.measureText(base).width
+    ctx.font = `800 ${subFs}px Inter, Arial, sans-serif`
+    const w2 = sub ? ctx.measureText(sub).width : 0
+    const tw = w1 + w2
     const dx = n.x - n.from.x
     const dy = n.y - n.from.y
     const dl = Math.hypot(dx, dy) || 1
     const lx = n.x - (dx / dl) * (tw / 2 + 5 * scale)
     const ly = n.y - (dy / dl) * (tw / 2 + 5 * scale)
-    strokePolyline(ctx, [n.from, { x: lx, y: ly }], '#94a3b8', (compact ? 1.2 : 1.4) * scale, scale, !compact)
-    haloText(ctx, n.text, n.x, n.y, '#111827', fs, scale, 800)
+    strokePolyline(ctx, [n.from, { x: lx, y: ly }], '#94a3b8', (compact ? 1.2 : 1.4) * scale, scale, false)
+    const bw = tw + 12 * scale
+    const bh = fs + 8 * scale
+    roundRect(ctx, n.x - bw / 2, n.y - bh / 2, bw, bh, 4 * scale)
+    ctx.fillStyle = 'rgba(255,255,255,0.97)'
+    ctx.fill()
+    ctx.strokeStyle = '#e2e8f0'
+    ctx.lineWidth = 1 * scale
+    ctx.stroke()
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#111827'
+    ctx.font = `800 ${fs}px Inter, Arial, sans-serif`
+    const x0 = n.x - tw / 2
+    ctx.fillText(base, x0, n.y + 0.5 * scale)
+    if (sub) {
+      ctx.font = `800 ${subFs}px Inter, Arial, sans-serif`
+      ctx.fillText(sub, x0 + w1 + 0.5 * scale, n.y + fs * 0.26 + 0.5 * scale)
+    }
     rects.push({
-      left: n.x - tw / 2 - 3 * scale,
+      left: n.x - tw / 2 - 4 * scale,
       top: n.y - fs / 2 - 3 * scale,
-      right: n.x + tw / 2 + 3 * scale,
+      right: n.x + tw / 2 + 4 * scale,
       bottom: n.y + fs / 2 + 3 * scale,
     })
   }
@@ -338,11 +366,14 @@ function drawRevolute(
   const v = normalize(column(jointMat, 1))
   const r = compact ? 0.132 : 0.175
   const steps = 32
-  const startAngle = -0.55
-  const sweep = 2.35
+  // Arc starts just off the x axis and sweeps in the actual sense of q:
+  // positive q turns x toward y (right-hand rule), negative q the other way.
+  const dir = qValue >= 0 ? 1 : -1
+  const startAngle = 0.14 * dir
+  const sweep = 1.55
   const pts3: Vec3[] = []
   for (let k = 0; k <= steps; k++) {
-    const a = startAngle + (sweep * k) / steps
+    const a = startAngle + dir * (sweep * k) / steps
     const c = Math.cos(a)
     const s = Math.sin(a)
     pts3.push([
@@ -352,24 +383,24 @@ function drawRevolute(
     ])
   }
   const pts = pts3.map(project)
-  strokePolyline(ctx, pts, ROT_COLOR, (compact ? 2.5 : 3.2) * scale, scale, !compact)
-  // double-headed motion arrow
-  fillArrowHead(
-    ctx,
-    pts[pts.length - 1],
-    pts[pts.length - 2],
-    (compact ? 8.5 : 12) * scale,
-    ROT_COLOR,
-    !compact,
-  )
-  fillArrowHead(ctx, pts[0], pts[1], (compact ? 8.5 : 12) * scale, ROT_COLOR, !compact)
+  strokePolyline(ctx, pts, ROT_COLOR, (compact ? 2.5 : 3.2) * scale, scale, false)
+  // single motion arrow at the travelling end of the arc
+  const head = (compact ? 11.5 : 16.5) * scale
+  fillArrowHead(ctx, pts[pts.length - 1], pts[pts.length - 2], head, ROT_COLOR, false)
+  // reference tick from the joint axis out along +x so the measured angle reads clearly
+  const tickStart: Vec3 = [
+    o[0] + r * Math.cos(startAngle) * u[0] + r * Math.sin(startAngle) * v[0],
+    o[1] + r * Math.cos(startAngle) * u[1] + r * Math.sin(startAngle) * v[1],
+    o[2] + r * Math.cos(startAngle) * u[2] + r * Math.sin(startAngle) * v[2],
+  ]
+  strokePolyline(ctx, [project(o), project(tickStart)], ROT_COLOR, 1.8 * scale, scale, false)
   const center = project(o)
   ctx.beginPath()
   ctx.arc(center.x, center.y, (compact ? 3.2 : 4) * scale, 0, Math.PI * 2)
   ctx.fillStyle = ROT_COLOR
   ctx.fill()
 
-  const mid = project(pts3[Math.floor(steps / 2)])
+  const mid = project(pts3[steps])
   let dx = mid.x - center.x
   let dy = mid.y - center.y
   const dl = Math.hypot(dx, dy)
@@ -381,13 +412,14 @@ function drawRevolute(
     dy = -0.8
   }
   const deg = Math.round((qValue * 180) / Math.PI)
-  const label = compact ? `θ${index + 1}` : `θ${index + 1} = ${deg}°`
+  const label = compact
+    ? `θ${subscript(index + 1)}`
+    : `θ${subscript(index + 1)} = ${deg}°`
   labels.push({
     text: label,
     x: mid.x + dx * (compact ? 38 : 54) * scale,
     y: mid.y + dy * (compact ? 38 : 54) * scale,
     color: ROT_COLOR,
-    box: 'halo',
     anchor: mid,
   })
 }
@@ -422,20 +454,21 @@ function drawPrismatic(
   const off = (compact ? 30 : 36) * scale
   const p0 = { x: s0.x + nx * off, y: s0.y + ny * off }
   const p1 = { x: s1.x + nx * off, y: s1.y + ny * off }
-  strokePolyline(ctx, [s0, p0], '#7dd3fc', (compact ? 1.3 : 1.6) * scale, scale, !compact)
-  strokePolyline(ctx, [s1, p1], '#7dd3fc', (compact ? 1.3 : 1.6) * scale, scale, !compact)
-  strokePolyline(ctx, [p0, p1], PRI_COLOR, (compact ? 2.5 : 3.1) * scale, scale, !compact)
+  strokePolyline(ctx, [s0, p0], '#7dd3fc', (compact ? 1.3 : 1.6) * scale, scale, false)
+  strokePolyline(ctx, [s1, p1], '#7dd3fc', (compact ? 1.3 : 1.6) * scale, scale, false)
+  strokePolyline(ctx, [p0, p1], PRI_COLOR, (compact ? 2.5 : 3.1) * scale, scale, false)
   // double-headed prismatic direction arrow
-  fillArrowHead(ctx, p0, p1, (compact ? 9 : 13) * scale, PRI_COLOR, !compact)
-  fillArrowHead(ctx, p1, p0, (compact ? 9 : 13) * scale, PRI_COLOR, !compact)
+  fillArrowHead(ctx, p0, p1, (compact ? 12 : 18) * scale, PRI_COLOR, false)
+  fillArrowHead(ctx, p1, p0, (compact ? 12 : 18) * scale, PRI_COLOR, false)
   const sign = qValue >= 0 ? '+' : '−'
-  const label = compact ? `d${index + 1}` : `d${index + 1} = ${sign}${fmtNum(Math.abs(qValue), 2)}`
+  const label = compact
+    ? `d${subscript(index + 1)}`
+    : `d${subscript(index + 1)} = ${sign}${fmtNum(Math.abs(qValue), 2)}`
   labels.push({
     text: label,
     x: p0.x + nx * (compact ? 36 : 46) * scale,
     y: p0.y + ny * (compact ? 36 : 46) * scale,
     color: PRI_COLOR,
-    box: 'halo',
     anchor: p0,
   })
 }
@@ -470,11 +503,11 @@ function drawLabels(
   const maxW = ctx.canvas.width
   const maxH = contentHeight
   for (const p of labels) {
-    const fs = (compact ? 13 : 14.5) * scale
+    const fs = (compact ? 16.5 : 19.5) * scale
     ctx.font = `700 ${fs}px Inter, Arial, sans-serif`
     const tw = ctx.measureText(p.text).width
-    const w = compact ? tw + 12 * scale : p.box === 'gap' ? tw + 12 * scale : tw + 8 * scale
-    const h = compact ? fs + 7 * scale : fs + (p.box === 'gap' ? 8 * scale : 6 * scale)
+    const w = tw + 12 * scale
+    const h = fs + 7 * scale
     const stepY = h + 5 * scale
     const stepX = Math.min(36 * scale, w * 0.55)
     // In compact mode labels can slide further out along the radial direction
@@ -565,37 +598,27 @@ function drawLabels(
       chosenRect = bestFallback.rect
     }
     if (chosenRect) placed.push(chosenRect)
-    if (compact && p.anchor) {
+    if (p.anchor) {
       const dd = Math.hypot(chosen.x - p.anchor.x, chosen.y - p.anchor.y)
-      if (dd > 16 * scale) {
+      if (dd > 14 * scale) {
         strokePolyline(ctx, [p.anchor, chosen], p.color, 1.15 * scale, scale, false)
       }
     }
-    if (compact) {
-      // flat borderless white badge keeps short symbol tags crisp over geometry
-      const bw = tw + 12 * scale
-      const bh = fs + 7 * scale
-      roundRect(ctx, chosen.x - bw / 2, chosen.y - bh / 2, bw, bh, 5 * scale)
-      ctx.fillStyle = 'rgba(255,255,255,0.95)'
-      ctx.fill()
-      ctx.font = `700 ${fs}px Inter, Arial, sans-serif`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillStyle = p.color
-      ctx.fillText(p.text, chosen.x, chosen.y + 0.5 * scale)
-    } else if (p.box === 'gap') {
-      const left = chosen.x - tw / 2 - 6 * scale
-      const top = chosen.y - fs / 2 - 4 * scale
-      ctx.fillStyle = 'rgba(255,255,255,0.97)'
-      ctx.fillRect(left, top, tw + 12 * scale, fs + 8 * scale)
-      ctx.font = `700 ${fs}px Inter, Arial, sans-serif`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillStyle = LABEL_TEXT
-      ctx.fillText(p.text, chosen.x, chosen.y + 0.5 * scale)
-    } else {
-      haloText(ctx, p.text, chosen.x, chosen.y + 0.5 * scale, p.color, fs, scale, 700)
-    }
+    // Every annotation sits on a white rounded box so it stays legible
+    // over the robot geometry.
+    const bw = tw + 12 * scale
+    const bh = fs + 7 * scale
+    roundRect(ctx, chosen.x - bw / 2, chosen.y - bh / 2, bw, bh, 5 * scale)
+    ctx.fillStyle = 'rgba(255,255,255,0.97)'
+    ctx.fill()
+    ctx.strokeStyle = '#e2e8f0'
+    ctx.lineWidth = 1 * scale
+    ctx.stroke()
+    ctx.font = `700 ${fs}px Inter, Arial, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = p.gap ? LABEL_TEXT : p.color
+    ctx.fillText(p.text, chosen.x, chosen.y + 0.5 * scale)
   }
 }
 
@@ -611,9 +634,13 @@ export function drawSnapshotAnnotations(
   projectData: Project,
   q: Record<string, number>,
   contentHeight = 0,
+  frameMode: 'all' | 'ends' = 'all',
 ) {
   const viewH = contentHeight > 0 ? contentHeight : ctx.canvas.height
   const fk = sketchFK(projectData, q)
+  // Frames come from the project (the user-placed DH frames), not from the
+  // raw joint kinematics, so a moved frame shows up in the snapshot too.
+  const frameAnalysis = analyseFrames(projectData, q)
   const compact = isCompactProject(projectData)
   const labels: PendingLabel[] = []
   const names: PendingName[] = []
@@ -644,20 +671,23 @@ export function drawSnapshotAnnotations(
     const start = originOf(m)
     const end = transformPoint(m, [0, 0, link.length])
     const symbol = linkLabel(i + 1)
-    const label = compact ? symbol : `${symbol} = ${fmtNum(link.length, 2)}`
-    drawLink(ctx, project, start, end, label, scale, labels, compact)
+    // Link annotations stay symbolic (Lᵢ), like the DH table.
+    drawLink(ctx, project, start, end, symbol, scale, labels, compact)
   })
 
   const firstOrigin = fk.joints.length > 0 ? originOf(fk.joints[0].distal) : null
   const baseCoincident =
     firstOrigin !== null && Math.hypot(firstOrigin[0], firstOrigin[1], firstOrigin[2]) < 0.02
-  if (!baseCoincident) {
+  if (!baseCoincident || frameMode === 'ends') {
     drawFrame(ctx, IDENTITY_MAT, frameLabel(0), project, scale, axisLen, names, centerScreen, compact)
   }
-  fk.joints.forEach((jp, i) => {
-    drawFrame(ctx, jp.distal, frameLabel(i + 1), project, scale, axisLen, names, centerScreen, compact)
-  })
-  drawFrame(ctx, fk.ee, 'F_e', project, scale, axisLen, names, centerScreen, compact)
+  if (frameMode === 'all') {
+    drawFrame(ctx, frameAnalysis.frame0.world, 'F₀', project, scale, axisLen, names, centerScreen, compact)
+    frameAnalysis.frames.slice(1).forEach((status, i) => {
+      drawFrame(ctx, status.world, frameLabel(i + 1), project, scale, axisLen, names, centerScreen, compact)
+    })
+  }
+  drawFrame(ctx, fk.ee, 'Fₑ', project, scale, axisLen, names, centerScreen, compact)
 
   projectData.joints.forEach((joint, i) => {
     const jp = fk.joints[i]
@@ -674,7 +704,7 @@ export function drawSnapshotAnnotations(
   drawLabels(ctx, labels, scale, reserved, compact, centerScreen, viewH)
 }
 
-/** Footer band: legend bar for small chains, compact parameter table for dense chains. */
+/** Footer band: icon legend bar for small chains, parameter table for dense ones. */
 export function drawFooter(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -683,12 +713,9 @@ export function drawFooter(
   scale: number,
   project: Project,
   q: Record<string, number>,
-  compact: boolean,
 ) {
-  if (compact) {
-    drawCompactTable(ctx, width, bandTop, bandHeight, scale, project, q)
-    return
-  }
+  void project
+  void q
   drawLegendBar(ctx, width, bandTop, bandHeight, scale)
 }
 
@@ -705,15 +732,15 @@ function drawLegendBar(
     { kind: 'pri', label: 'prismatic d' },
     { kind: 'rgb', label: 'frame x/y/z' },
   ]
-  const fs = 13.5 * scale
-  const iconW = 28 * scale
-  const gapIconText = 7 * scale
-  const itemGap = 30 * scale
-  const padX = 24 * scale
+  const fs = 18 * scale
+  const iconW = 38 * scale
+  const gapIconText = 9 * scale
+  const itemGap = 42 * scale
+  const padX = 30 * scale
   ctx.font = `600 ${fs}px Inter, Arial, sans-serif`
   const widths = items.map((it) => iconW + gapIconText + ctx.measureText(it.label).width)
   const totalW = padX * 2 + widths.reduce((a, b) => a + b, 0) + itemGap * (items.length - 1)
-  const cardH = 42 * scale
+  const cardH = 54 * scale
   const left = (width - totalW) / 2
   const top = bandTop + (bandHeight - cardH) / 2
   const cy = bandTop + bandHeight / 2
@@ -762,7 +789,7 @@ function drawLegendBar(
     if (it.kind === 'line') {
       drawArrowPair(x + 2 * scale, cy, x + iconW - 2 * scale, cy, LINK_COLOR)
     } else if (it.kind === 'rot') {
-      const r = 8 * scale
+      const r = 11 * scale
       ctx.strokeStyle = ROT_COLOR
       ctx.fillStyle = ROT_COLOR
       ctx.lineWidth = 2.4 * scale
@@ -785,7 +812,7 @@ function drawLegendBar(
         ctx.fill()
       }
     } else if (it.kind === 'pri') {
-      drawArrowPair(ix, cy - 11 * scale, ix, cy + 11 * scale, PRI_COLOR)
+      drawArrowPair(ix, cy - 13 * scale, ix, cy + 13 * scale, PRI_COLOR)
     } else {
       const ox = ix - 6 * scale
       const oy = cy + 6 * scale
@@ -813,138 +840,4 @@ function drawLegendBar(
     ctx.fillText(it.label, x, cy + 1 * scale)
     x += ctx.measureText(it.label).width + itemGap
   }
-}
-
-
-function drawCompactTable(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  bandTop: number,
-  bandHeight: number,
-  scale: number,
-  project: Project,
-  q: Record<string, number>,
-) {
-  const marginX = 56 * scale
-  const maxAvail = width - marginX * 2
-  const rowH = bandHeight / 3
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, bandTop, width, bandHeight)
-
-  interface Item {
-    text: string
-    color: string
-  }
-  interface Row {
-    title: string
-    items: Item[]
-    icon?: 'rgb'
-    fs: number
-    contentW: number
-  }
-
-  const labelFont = 11.5 * scale
-  const labelW = 86 * scale
-  const gap = 26 * scale
-  const baseFont = 15.5 * scale
-
-  const linkItems: Item[] = project.links.map((link, i) => ({
-    text: `${linkLabel(i + 1)} = ${fmtNum(link.length, 2)}`,
-    color: LINK_COLOR,
-  }))
-  const jointItems: Item[] = project.joints.map((joint, i) => {
-    const v = q[joint.id] ?? 0
-    if (joint.type === 'revolute') {
-      return { text: `θ${i + 1} = ${Math.round((v * 180) / Math.PI)}°`, color: ROT_COLOR }
-    }
-    const sign = v >= 0 ? '+' : '−'
-    return { text: `d${i + 1} = ${sign}${fmtNum(Math.abs(v), 2)}`, color: PRI_COLOR }
-  })
-  const frameItems: Item[] = [
-    { text: 'F_b base · F₁…Fₙ joints · F_e tool', color: '#475569' },
-    { text: 'x red · y green · z blue', color: '#475569' },
-  ]
-
-  const defs: { title: string; items: Item[]; icon?: 'rgb' }[] = [
-    { title: 'LINKS', items: linkItems },
-    { title: 'JOINTS', items: jointItems },
-    { title: 'FRAMES', items: frameItems, icon: 'rgb' },
-  ]
-
-  const rows: Row[] = defs.map((d) => {
-    const iconW = d.icon === 'rgb' ? 26 * scale : 0
-    let fs = d.icon ? 14 * scale : baseFont
-    const measure = (size: number) => {
-      ctx.font = `700 ${size}px Inter, Arial, sans-serif`
-      let total = 0
-      d.items.forEach((it, i) => {
-        total += ctx.measureText(it.text).width + (i < d.items.length - 1 ? gap : 0)
-      })
-      return total
-    }
-    let contentW = measure(fs)
-    while (contentW > maxAvail - labelW - iconW && fs > 10.5 * scale) {
-      fs -= 0.5 * scale
-      contentW = measure(fs)
-    }
-    return { ...d, fs, contentW: contentW + iconW }
-  })
-  const maxRowW = Math.max(...rows.map((r) => r.contentW))
-  const blockW = labelW + maxRowW
-  const left = Math.max(marginX, (width - blockW) / 2)
-  const right = left + blockW
-
-  // top hairline across the centered block
-  ctx.strokeStyle = '#cbd5e1'
-  ctx.lineWidth = 1.2 * scale
-  ctx.beginPath()
-  ctx.moveTo(left, bandTop + 0.5 * scale)
-  ctx.lineTo(right, bandTop + 0.5 * scale)
-  ctx.stroke()
-
-  rows.forEach((row, rowIndex) => {
-    const cy = bandTop + rowH * (rowIndex + 0.5)
-    if (rowIndex > 0) {
-      ctx.strokeStyle = '#e2e8f0'
-      ctx.lineWidth = 1 * scale
-      ctx.beginPath()
-      ctx.moveTo(left, bandTop + rowH * rowIndex)
-      ctx.lineTo(right, bandTop + rowH * rowIndex)
-      ctx.stroke()
-    }
-    ctx.font = `800 ${labelFont}px Inter, Arial, sans-serif`
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#475569'
-    ctx.fillText(row.title, left, cy + 0.5 * scale)
-
-    let x = left + labelW
-    if (row.icon === 'rgb') {
-      const ix = x + 8 * scale
-      const iy = cy + 5 * scale
-      const ends: [number, number][] = [
-        [ix + 10 * scale, cy + 6 * scale],
-        [ix + 8 * scale, cy - 7 * scale],
-        [ix - 3 * scale, cy - 8 * scale],
-      ]
-      for (let k = 0; k < 3; k++) {
-        ctx.strokeStyle = AXIS_COLORS[k]
-        ctx.lineWidth = 2.3 * scale
-        ctx.lineCap = 'round'
-        ctx.beginPath()
-        ctx.moveTo(ix, iy)
-        ctx.lineTo(ends[k][0], ends[k][1])
-        ctx.stroke()
-      }
-      x += 24 * scale
-    }
-    ctx.font = `700 ${row.fs}px Inter, Arial, sans-serif`
-    for (const it of row.items) {
-      ctx.fillStyle = it.color
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(it.text, x, cy + 0.5 * scale)
-      x += ctx.measureText(it.text).width + gap
-    }
-  })
 }

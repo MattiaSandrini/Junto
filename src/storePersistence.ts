@@ -1,9 +1,9 @@
 import { parseProject } from './domain/projectParser'
 import type { Project } from './domain/sketch'
 
-export const STORAGE_KEY = 'junto.project.v1'
+const STORAGE_KEY = 'junto.project.v1'
 
-export interface StoredState {
+interface StoredState {
   project: Project
   q: Record<string, number>
 }

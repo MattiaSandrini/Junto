@@ -76,7 +76,7 @@ export interface Project {
   frame0?: Frame0Pose
 }
 
-export interface JointPose {
+interface JointPose {
   /** Frame at the joint (aligned with the joint axis, before the joint motion). */
   proximal: Mat4
   /** Frame after applying the joint variable q. */
@@ -246,17 +246,17 @@ export function removeJoint(project: Project, jointId: string): Project {
 }
 
 /** True when the base already has its single child (a joint or a link). */
-export function baseHasChild(project: Project): boolean {
+function baseHasChild(project: Project): boolean {
   return project.joints.length > 0 || project.links.some((l) => l.parentJointId === null)
 }
 
 /** True when a joint already has its outgoing link. */
-export function jointHasChildLink(project: Project, jointId: string): boolean {
+function jointHasChildLink(project: Project, jointId: string): boolean {
   return project.links.some((l) => l.parentJointId === jointId)
 }
 
 /** True when a joint already has a child joint further down the serial chain. */
-export function jointHasChildJoint(project: Project, jointId: string): boolean {
+function jointHasChildJoint(project: Project, jointId: string): boolean {
   const index = project.joints.findIndex((j) => j.id === jointId)
   return index >= 0 && index + 1 < project.joints.length
 }
@@ -266,7 +266,7 @@ export function jointHasChildJoint(project: Project, jointId: string): boolean {
  * link mounted on joint i (or on the base) is the edge to the next joint in
  * the chain (i + 1); it is occupied when that joint exists.
  */
-export function linkHasChildJoint(project: Project, linkId: string): boolean {
+function linkHasChildJoint(project: Project, linkId: string): boolean {
   const link = project.links.find((l) => l.id === linkId)
   if (!link) return true
   const supportIndex = linkSupportIndex(project, link)
@@ -274,9 +274,9 @@ export function linkHasChildJoint(project: Project, linkId: string): boolean {
   return supportIndex + 1 < project.joints.length
 }
 
-export type AttachmentKind = 'base' | 'joint' | 'link' | 'rail'
+type AttachmentKind = 'base' | 'joint' | 'link' | 'rail'
 
-export interface AttachmentTarget {
+interface AttachmentTarget {
   kind: AttachmentKind
   sourceId: string
   parentIndex: number

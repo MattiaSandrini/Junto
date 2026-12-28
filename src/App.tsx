@@ -1,17 +1,17 @@
 import { useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
+import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { useAppStore } from './store'
 import { JuntoScene } from './scene/JuntoScene'
 import { CameraRig, SnapshotBridge } from './scene/CameraRig'
-import { TopBar } from './ui/TopBar'
+import { FoglioHeader } from './ui/FoglioHeader'
 import { ContextMenu } from './ui/ContextMenu'
-import { ViewOptions } from './ui/ViewOptions'
 import { DhPanel } from './ui/DhPanel'
-import { AxisLegend } from './ui/AxisLegend'
-import { ChainBox } from './ui/ChainBox'
-import { CanvasTray } from './ui/CanvasTray'
-import { CanvasFrameSpine, CanvasFrameEditor } from './ui/CanvasFrames'
+import { BuilderMargin } from './ui/BuilderMargin'
+import { SelectionPanel } from './ui/SelectionPanel'
+import { DrivesPanel } from './ui/DrivesPanel'
+import { FrameInspector } from './ui/FrameInspector'
+import { FramesMargin } from './ui/FramesMargin'
 
 function isTypingTarget(el: HTMLElement | null): boolean {
   if (!el) return false
@@ -53,72 +53,64 @@ export default function App() {
   useKeyboardShortcuts()
   const activeTab = useAppStore((s) => s.activeTab)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      useAppStore.getState().setView('iso')
-    }, 150)
-    return () => window.clearTimeout(timer)
-  }, [activeTab])
-
   return (
-    <div className={`app app-canvas app-${activeTab}`}>
-      <TopBar />
+    <div className={`app fg fg-${activeTab}`}>
+      <div className="fg-sheet" aria-hidden="true" />
+      <FoglioHeader />
 
       <main
         id="workspace-view"
-        className="viewport"
+        className="fg-main"
         role="tabpanel"
         aria-labelledby={activeTab === 'builder' ? 'tab-builder' : 'tab-frames'}
       >
-        <Canvas
-          style={{ position: 'absolute', inset: 0 }}
-          gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true }}
-          camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}
-          onCreated={({ gl }) => {
-            gl.domElement.addEventListener('contextmenu', (e) => e.preventDefault())
-          }}
-          onPointerMissed={() => {
-            const s = useAppStore.getState()
-            if (s.activeTab === 'frames') s.selectFrame(null)
-            else s.selectJoint(null)
-          }}
-        >
-          <ambientLight intensity={0.9} />
-          <directionalLight position={[4, 7, 5]} intensity={1.9} />
-          <directionalLight position={[-3, 2, -4]} intensity={0.55} />
-          <JuntoScene />
-          <CameraRig />
-          <SnapshotBridge />
-          <OrbitControls makeDefault enableDamping={false} target={[0, 0.28, 0]} />
-        </Canvas>
-        <ViewOptions />
+        <div className="fg-figure">
+          <Canvas
+            style={{ position: 'absolute', inset: 0 }}
+            gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true }}
+            camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}
+            onCreated={({ gl }) => {
+              gl.domElement.addEventListener('contextmenu', (e) => e.preventDefault())
+            }}
+            onPointerMissed={() => {
+              const s = useAppStore.getState()
+              if (s.activeTab === 'frames') s.selectFrame(null)
+              else s.selectJoint(null)
+            }}
+          >
+            <hemisphereLight args={['#ffffff', '#c9cdc4', 0.6]} />
+            <directionalLight position={[4, 7, 5]} intensity={1.75} />
+            <directionalLight position={[-3.5, 2.5, -2.5]} intensity={0.55} />
+            <JuntoScene />
+            <CameraRig />
+            <SnapshotBridge />
+            <ContactShadows
+              position={[0, -0.061, 0]}
+              opacity={0.32}
+              scale={2.6}
+              blur={2.4}
+              far={1.8}
+              color="#18232d"
+            />
+            <OrbitControls makeDefault enableDamping={false} target={[0, 0.28, 0]} />
+          </Canvas>
+        </div>
 
         {activeTab === 'builder' ? (
           <>
-            <ChainBox />
-            <CanvasTray />
-            <div className="canvas-hint">
-              <span>
-                <b>Drag</b> to orbit
-              </span>
-              <i className="hint-slash" />
-              <span>
-                <b>Right-click</b> a face to attach
-              </span>
+            <div className="fg-stack">
+              <BuilderMargin />
+              <DrivesPanel />
+              <SelectionPanel />
             </div>
           </>
         ) : (
           <>
-            <CanvasFrameSpine />
-            <div className="canvas-sheet">
-              <div className="sheet-table">
-                <DhPanel />
-              </div>
-              <div className="sheet-edit">
-                <CanvasFrameEditor />
-              </div>
+            <div className="fg-stack">
+              <FramesMargin />
+              <FrameInspector />
             </div>
-            <AxisLegend />
+            <DhPanel />
           </>
         )}
 

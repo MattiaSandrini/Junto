@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AxesTriad } from './AxesTriad'
+import { SCENE } from './palette'
 import type { PoseProp } from './transform'
 
 const IDENTITY_POSE: PoseProp = { position: [0, 0, 0], quaternion: [0, 0, 0, 1] }
@@ -52,18 +53,16 @@ export function FrameVisual({
   )
 
   const dotColor = reference
-    ? '#8647e8'
+    ? SCENE.inkMuted
     : pressed
-      ? '#141814'
-      : selected
-        ? '#2547e8'
+      ? SCENE.ink
+      : selected || invalid
+        ? SCENE.accent
         : hover
-          ? '#0f172a'
+          ? SCENE.ink
           : !checked
-            ? '#6b7a70'
-            : invalid
-              ? '#b8372e'
-              : '#1f7a4d'
+            ? SCENE.idleDot
+            : SCENE.ok
   const dotRadius = pressed ? 0.046 : selected ? 0.036 : hover ? 0.031 : 0.025
 
   return (

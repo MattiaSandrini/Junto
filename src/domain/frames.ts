@@ -57,7 +57,7 @@ export function orderedFrames(project: Project): Frame[] {
   ]
 }
 
-export interface FramePose {
+interface FramePose {
   frame: Frame
   index: number
   label: string
@@ -250,19 +250,19 @@ export function canonicalFrameLocals(
 /* Validation and DH extraction                                        */
 /* ------------------------------------------------------------------ */
 
-export interface FrameRule {
+interface FrameRule {
   code: string
   ok: boolean
   text: string
 }
 
-export interface FrameStatus extends FramePose {
+interface FrameStatus extends FramePose {
   jointId: string | null
   rules: FrameRule[]
   valid: boolean
 }
 
-export interface FrameRow {
+interface FrameRow {
   index: number
   params: DHParams
   transform: Mat4
@@ -272,7 +272,7 @@ export interface FrameRow {
   residualAngle: number
 }
 
-export interface FramesAnalysis {
+interface FramesAnalysis {
   /** F_b anchored base reference plus F1..Fn (kept for rendering/back-compat). */
   frames: FrameStatus[]
   /** Editable DH base frame F0 on joint 1. */
