@@ -50,82 +50,107 @@ export function CanvasFrameSpine() {
   const base = analysis.frames.find((status) => status.jointId === null)
   const frame0 = analysis.frame0
   const joints = analysis.frames.filter((status) => status.jointId !== null)
+  const totalFrames =
+    (base ? 1 : 0) + (project.joints.length > 0 ? 1 : 0) + joints.length + (project.eePlaced ? 1 : 0)
 
   return (
-    <aside className="canvas-spine spine-frames" aria-label="Frames">
-      {base && (
-        <div
-          className={`fchip baseline${hiddenFrameIds.includes(base.frame.id) ? ' off' : ''}`}
-        >
-          <div className="fchip-main">
-            <b><FrameName label={base.label} /></b>
-            <span className="ft">Base plate</span>
-            <i className="fdot base" />
-          </div>
-          {eye(base.frame.id, base.label)}
-        </div>
-      )}
+    <aside className="canvas-spine chain-box frames-box" aria-label="Frames">
+      <header className="chain-head">
+        <h2>Frames</h2>
+        <span className="chain-count">{totalFrames} frames</span>
+      </header>
 
-      {project.joints.length > 0 && (() => {
-        const state = !framesChecked ? 'pending' : frame0.valid ? 'valid' : 'invalid'
-        const selected = selectedId === DH_BASE_FRAME_ID
-        return (
-          <div
-            className={`fchip${selected ? ' selected' : ''}${hiddenFrameIds.includes(DH_BASE_FRAME_ID) ? ' off' : ''}`}
+      <ul className="chain-list frames-list">
+        {base && (
+          <li
+            className={`chain-row${hiddenFrameIds.includes(base.frame.id) ? ' off' : ''}`}
           >
-            <button
-              type="button"
-              className="fchip-main"
-              aria-current={selected || undefined}
-              onClick={() => selectFrame(DH_BASE_FRAME_ID)}
-            >
-              <b><FrameName label={frame0.label} /></b>
-              <span className="ft">DH base · {jointLabel(1)}</span>
-              <i className={`fdot ${state}`} />
-            </button>
-            {eye(DH_BASE_FRAME_ID, frame0.label)}
-          </div>
-        )
-      })()}
+            <div className="chain-row-main static">
+              <span className="chain-badge frame-base">B</span>
+              <span className="chain-row-copy">
+                <b><FrameName label={base.label} /></b>
+                <em>Base plate</em>
+              </span>
+              <i className="fdot base" title="Reference frame" />
+            </div>
+            {eye(base.frame.id, base.label)}
+          </li>
+        )}
 
-      {joints.map((status) => {
-        const state = !framesChecked ? 'pending' : status.valid ? 'valid' : 'invalid'
-        const selected = selectedId === status.frame.id
-        const hidden = hiddenFrameIds.includes(status.frame.id)
-        return (
-          <div
-            key={status.frame.id}
-            className={`fchip${selected ? ' selected' : ''}${hidden ? ' off' : ''}`}
+        {project.joints.length > 0 && (() => {
+          const state = !framesChecked ? 'pending' : frame0.valid ? 'valid' : 'invalid'
+          const selected = selectedId === DH_BASE_FRAME_ID
+          const stateLabel = !framesChecked ? 'Not checked' : frame0.valid ? 'Valid' : 'Invalid'
+          return (
+            <li
+              className={`chain-row${selected ? ' selected' : ''}${
+                hiddenFrameIds.includes(DH_BASE_FRAME_ID) ? ' off' : ''
+              }`}
+            >
+              <button
+                type="button"
+                className="chain-row-main"
+                aria-current={selected || undefined}
+                onClick={() => selectFrame(DH_BASE_FRAME_ID)}
+              >
+                <span className="chain-badge frame-zero">0</span>
+                <span className="chain-row-copy">
+                  <b><FrameName label={frame0.label} /></b>
+                  <em>DH base · {jointLabel(1)}</em>
+                </span>
+                <i className={`fdot ${state}`} title={stateLabel} />
+              </button>
+              {eye(DH_BASE_FRAME_ID, frame0.label)}
+            </li>
+          )
+        })()}
+
+        {joints.map((status) => {
+          const state = !framesChecked ? 'pending' : status.valid ? 'valid' : 'invalid'
+          const stateLabel = !framesChecked ? 'Not checked' : status.valid ? 'Valid' : 'Invalid'
+          const selected = selectedId === status.frame.id
+          const hidden = hiddenFrameIds.includes(status.frame.id)
+          return (
+            <li
+              key={status.frame.id}
+              className={`chain-row${selected ? ' selected' : ''}${hidden ? ' off' : ''}`}
+            >
+              <button
+                type="button"
+                className="chain-row-main"
+                aria-current={selected || undefined}
+                onClick={() => selectFrame(status.frame.id)}
+              >
+                <span className="chain-badge frame-joint">{status.index}</span>
+                <span className="chain-row-copy">
+                  <b><FrameName label={status.label} /></b>
+                  <em>On {jointLabel(status.index)}</em>
+                </span>
+                <i className={`fdot ${state}`} title={stateLabel} />
+              </button>
+              {eye(status.frame.id, status.label)}
+            </li>
+          )
+        })}
+
+        {project.eePlaced && (
+          <li
+            className={`chain-row${
+              hiddenFrameIds.includes(EE_REFERENCE_FRAME_ID) ? ' off' : ''
+            }`}
           >
-            <button
-              type="button"
-              className="fchip-main"
-              aria-current={selected || undefined}
-              onClick={() => selectFrame(status.frame.id)}
-            >
-              <b><FrameName label={status.label} /></b>
-              <span className="ft">On {jointLabel(status.index)}</span>
-              <i className={`fdot ${state}`} />
-            </button>
-            {eye(status.frame.id, status.label)}
-          </div>
-        )
-      })}
-
-      {project.eePlaced && (
-        <div
-          className={`fchip baseline${
-            hiddenFrameIds.includes(EE_REFERENCE_FRAME_ID) ? ' off' : ''
-          }`}
-        >
-          <div className="fchip-main">
-            <b><FrameName label="F_e" /></b>
-            <span className="ft">Tool reference</span>
-            <i className="fdot base" />
-          </div>
-          {eye(EE_REFERENCE_FRAME_ID, 'F_e')}
-        </div>
-      )}
+            <div className="chain-row-main static">
+              <span className="chain-badge frame-ee">E</span>
+              <span className="chain-row-copy">
+                <b><FrameName label="F_e" /></b>
+                <em>Tool reference</em>
+              </span>
+              <i className="fdot base" title="Reference frame" />
+            </div>
+            {eye(EE_REFERENCE_FRAME_ID, 'F_e')}
+          </li>
+        )}
+      </ul>
     </aside>
   )
 }
