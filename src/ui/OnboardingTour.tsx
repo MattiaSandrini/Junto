@@ -27,6 +27,11 @@ const STEPS: TourStep[] = [
     tab: 'frames',
     text: 'In Frames, place the DH frames on the robot and press DH check: the table is derived from your frames. View and Snapshot live in the header.',
   },
+  {
+    target: 'button[aria-label="Project actions"]',
+    tab: 'builder',
+    text: "Now it's your turn: pick a preset, or start a fresh manipulator from Reset workspace. Right-click a face to attach joints. Remember to Export the robot to save your progress.",
+  },
 ]
 
 function clamp(value: number, min: number, max: number): number {
@@ -43,7 +48,7 @@ function isFirstVisit(): boolean {
   }
 }
 
-/** First-run mini tour: three non-blocking cards pointing at the main panels. */
+/** First-run mini tour: four non-blocking cards pointing at the main panels. */
 export function OnboardingTour() {
   const tourNonce = useAppStore((s) => s.tourNonce)
   const setActiveTab = useAppStore((s) => s.setActiveTab)
@@ -93,9 +98,10 @@ export function OnboardingTour() {
             top: Math.round(clamp(r.top, 90, vh - 170)),
           })
         } else {
+          // Keep clear of the header's bottom rule (header ends at y = 96).
           setPos({
             left: Math.round(clamp(r.left + r.width / 2 - CARD_WIDTH / 2, 56, vw - 56 - CARD_WIDTH)),
-            top: Math.round(r.bottom + 16),
+            top: Math.round(Math.max(r.bottom + 16, 112)),
           })
         }
       }
