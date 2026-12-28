@@ -119,3 +119,27 @@ export function approxEqualVec(a: Vec3, b: Vec3, eps = 1e-9): boolean {
 export function approxEqualMat(a: Mat4, b: Mat4, eps = 1e-9): boolean {
   return a.every((v, i) => approxEqual(v, b[i], eps))
 }
+
+/** Rotation matrix aligning the local z axis with `axis` (shortest arc). */
+export function alignZToAxis(axis: Vec3): Mat4 {
+  const a = normalize(axis)
+  const z: Vec3 = [0, 0, 1]
+  const c = dot(z, a)
+  if (c > 1 - 1e-12) return identity()
+  if (c < -1 + 1e-12) return rotationX(Math.PI)
+  const v = cross(z, a)
+  const s2 = dot(v, v)
+  const k = (1 - c) / s2
+  const [vx, vy, vz] = v
+  // R = c I + [v]x + k v v^T
+  const r00 = 1 + k * (vx * vx - s2)
+  const r01 = -vz + k * (vx * vy)
+  const r02 = vy + k * (vx * vz)
+  const r10 = vz + k * (vy * vx)
+  const r11 = 1 + k * (vy * vy - s2)
+  const r12 = -vx + k * (vy * vz)
+  const r20 = -vy + k * (vz * vx)
+  const r21 = vx + k * (vz * vy)
+  const r22 = 1 + k * (vz * vz - s2)
+  return [r00, r01, r02, 0, r10, r11, r12, 0, r20, r21, r22, 0, 0, 0, 0, 1]
+}
