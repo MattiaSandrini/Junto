@@ -116,6 +116,16 @@ export default function App() {
 
         <ContextMenu />
       </main>
+
+      <footer className="fg-foot">
+        <a
+          href="https://github.com/MattiaSandrini/Junto"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          github.com/MattiaSandrini/Junto <span aria-hidden="true">↗</span>
+        </a>
+      </footer>
     </div>
   )
 }

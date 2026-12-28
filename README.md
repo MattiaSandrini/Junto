@@ -156,10 +156,6 @@ Vitest. Fonts: Source Serif 4 (headings), Archivo (labels), JetBrains Mono (data
 
 ## Roadmap
 
-- [ ] Craig / modified DH convention toggle
-- [ ] 4×4 transform and cumulative `T₀ⁿ` matrix view
-- [ ] Visual hints for candidate geometry (common normals, parallel / intersecting axes)
-- [ ] Guided step-by-step mode
 - [ ] Cloudflare Pages deployment at `junto.sandrini.cc`
 
 ## License
