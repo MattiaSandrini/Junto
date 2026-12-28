@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useAppStore } from '../store'
+import { PRESET_NAMES, parseProject, type PresetName } from '../domain/sketch'
+import type { DHConvention } from '../domain/dh'
+import { ResetConfirm } from './ResetConfirm'
+
+export function TopBar() {
+  const project = useAppStore((s) => s.project)
+  const loadPreset = useAppStore((s) => s.loadPreset)
+  const setConvention = useAppStore((s) => s.setConvention)
+  const setProject = useAppStore((s) => s.setProject)
+  const resetWorkspace = useAppStore((s) => s.resetWorkspace)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [projectMenu, setProjectMenu] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+
+  useEffect(() => {
+    if (!projectMenu) return
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null
+      if (el && el.closest('.project-menu-wrap')) return
+      setProjectMenu(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProjectMenu(false)
+    }
+    window.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [projectMenu])
+
+  const doExport = () => {
+    const blob = new Blob([JSON.stringify(project, null, 2) + '\n'], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'junto-project.json'
+    a.click()
+    URL.revokeObjectURL(url)
+    setProjectMenu(false)
+  }
+
+  const onImport = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    file.text().then((text) => {
+      try {
+        setProject(parseProject(text))
+        setProjectMenu(false)
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Could not import the project.')
+      }
+    })
+  }
+
+  return (
+    <header className="topbar">
+      <div className="brand">
+        <span className="brand-name">Junto</span>
+        <span className="brand-sub">Denavit–Hartenberg lab</span>
+      </div>
+
+      <nav className="tabs">
+        <button className="tab active" type="button">
+          Robot Builder
+        </button>
+        <button className="tab" type="button" disabled title="Coming in the next milestone">
+          Frames Lab <span className="soon">soon</span>
+        </button>
+      </nav>
+
+      <div className="topbar-tools">
+        <label className="select">
+          <span>Preset</span>
+          <select
+            value=""
+            onChange={(e) => {
+              const name = e.target.value as PresetName | ''
+              if (name) loadPreset(name)
+            }}
+          >
+            <option value="">Load…</option>
+            {PRESET_NAMES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="select">
+          <span>DH</span>
+          <select
+            value={project.convention}
+            onChange={(e) => setConvention(e.target.value as DHConvention)}
+          >
+            <option value="standard">Standard</option>
+            <option value="craig">Craig (modified)</option>
+          </select>
+        </label>
+        <div className="project-menu-wrap">
+          <button
+            className="btn small"
+            type="button"
+            title="Project actions"
+            aria-haspopup="menu"
+            aria-expanded={projectMenu}
+            aria-label="Project actions"
+            onClick={() => setProjectMenu((open) => !open)}
+          >
+            ⋯
+          </button>
+          {projectMenu && (
+            <div className="project-menu" role="menu">
+              <button type="button" className="menu-item" onClick={doExport}>
+                Export JSON
+              </button>
+              <button
+                type="button"
+                className="menu-item"
+                onClick={() => fileRef.current?.click()}
+              >
+                Import JSON
+              </button>
+              <div className="menu-sep" />
+              <button
+                type="button"
+                className="menu-item danger"
+                onClick={() => {
+                  setProjectMenu(false)
+                  setConfirmReset(true)
+                }}
+              >
+                Reset workspace
+              </button>
+            </div>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={onImport}
+            hidden
+          />
+        </div>
+      </div>
+      {confirmReset && (
+        <ResetConfirm
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            resetWorkspace()
+            setConfirmReset(false)
+          }}
+        />
+      )}
+    </header>
+  )
+}

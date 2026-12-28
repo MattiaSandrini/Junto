@@ -4,31 +4,39 @@
 learning the **Denavit–Hartenberg convention** by hand: build a stylized robot chain
 from joints and links, then assign the reference frames yourself and derive the DH table.
 
-> **Status:** early development (M1 — robot builder). The hosted version will live at
+> **Status:** early development (M1 — Robot Builder). The hosted version will live at
 > <https://junto.sandrini.cc>.
 
 ## Planned features
 
 ### Module 1 — Robot Builder (available now)
-- Add **revolute** (cylinder) and **prismatic** (square block) joints one at a time.
-- Attach each new joint to the **base** or to **any existing joint**, choosing the
-  mount offset and axis direction with a live preview of the resulting chain.
-  Inserting mid-chain keeps the chain serial: downstream joints move with the new joint.
-- Edit every joint's offset and axis direction in place, with quick axis presets
-  (Z/X/Y, flip) and joint type switch.
-- **Links are explicit and selectable**: add a link and pick which two joints it
-  connects (the base and the end effector are valid endpoints too). Click a beam in
-  3D or its row in the list to edit the endpoints.
-- Joint sliders for the configuration `q` with live forward kinematics.
-- **Right-click to place**: right-click the base plate or any joint face/side in the 3D
-  view for a context menu — *Add revolute joint*, *Add prismatic joint*, or *Add link from
-  here*. Joints snap to the clicked face center with the axis along the face normal; links
-  ask for the second endpoint (base, joint, or end effector) on the next click. Right-click
-  the new joint to keep going.
-- CAD-style views (iso, top, bottom, front, back, left, right) and **Save JPG** of the
-  current 3D view on a white background.
-- Built-in presets: 2R planar, 3R spatial, SCARA.
-- Autosave in `localStorage` and JSON export/import of the project.
+- Add **revolute** (cylinder) and **prismatic** (square block + sliding rail) joints with
+  a right-click context menu on the 3D scene: click a face of the base plate, a joint, a
+  link or a prismatic rail end to attach there. The new object snaps to the clicked face
+  with its axis along the face normal.
+- Serial chains alternate joint → link → joint: a joint accepts one outgoing link, a link
+  accepts one child joint, and the base accepts either only while empty. Occupied faces
+  say so in the context menu.
+- **Links are explicit placed beams** (default length 0.4, editable in the selection HUD
+  from 0.05) mounted on their support joint or the base; their far end and side are valid
+  attach surfaces for the next joint.
+- Select a joint to orient it with the on-object RGB rotation rings or the `RX°/RY°/RZ°`
+  fields in the bottom selection HUD. Delete removes the selected joint or link.
+- **End effector**: violet C-shaped gripper placed from the context menu on a free
+  terminal link end or on the rail end of the last prismatic joint.
+- **Drive HUD** (right): θ/d rows with editable numeric inputs and clamped sliders
+  (revolute ±180°, prismatic ±rail travel), with a Reset that only zeroes `q`.
+- **Structure HUD** (left): Joints and Links as separate sections, with support and length
+  details for each link.
+- **View dock** (bottom-right): light 3D ViewCube with clickable faces/edges/corners, an
+  **Iso** button and **Save JPG**.
+- **Save JPG**: white-background snapshot with a *Kinematic schematic* overlay — RGB
+  frame triads, double-headed revolute arcs and prismatic arrows, double-arrow link
+  dimensions, and a legend bar. Dense chains automatically switch to a compact export:
+  smaller frames without axis letters, symbol-only tags (`F`/`L`/`θ`/`d`) with leaders,
+  and a clean `LINKS / JOINTS / FRAMES` parameter table below the render.
+- **Presets**: 2R planar, 3R spatial, SCARA.
+- **Persistence**: autosave in `localStorage`; JSON export/import; reset confirmation.
 
 ### Module 2 — Frames Lab (coming next)
 - Candidate geometry is computed for you: joint axes, common normals, intersections.

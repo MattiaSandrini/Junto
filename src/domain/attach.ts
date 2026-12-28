@@ -5,6 +5,10 @@ export const REVOLUTE_RADIUS = 0.085
 export const REVOLUTE_HALF_HEIGHT = 0.12
 export const PRISMATIC_HALF_WIDTH = 0.09
 export const PRISMATIC_HALF_HEIGHT = 0.1
+/** Rail half-length in the 3D view. */
+export const PRISMATIC_RAIL_HALF = 0.35
+/** Slider travel limit: the block stays on the rail down to the last millimetre. */
+export const PRISMATIC_TRAVEL = PRISMATIC_RAIL_HALF - PRISMATIC_HALF_HEIGHT
 
 export interface SurfaceAttachment {
   offset: Vec3
@@ -64,4 +68,26 @@ export function prismaticFace(blockPoint: Vec3): SurfaceAttachment {
 /** Base plate: the top center coincides with the base (world) frame. */
 export function baseTop(): SurfaceAttachment {
   return { offset: [0, 0, 0], axis: [0, 0, 1] }
+}
+
+export const LINK_RADIUS = 0.042
+export const DEFAULT_LINK_LENGTH = 0.4
+
+/** Far end face of a link beam: local coords in the link frame. */
+export function linkEndSurface(length: number): { point: Vec3; normal: Vec3 } {
+  return { point: [0, 0, length], normal: [0, 0, 1] }
+}
+
+/** Lateral side of a link beam: snaps to the nearest 45° at mid-length. */
+export function linkSideSurface(
+  localPoint: Vec3,
+  length: number,
+): { point: Vec3; normal: Vec3 } {
+  const step = Math.PI / 4
+  const angle = Math.round(Math.atan2(localPoint[1], localPoint[0]) / step) * step
+  const dir: Vec3 = [Math.cos(angle), Math.sin(angle), 0]
+  return {
+    point: [dir[0] * LINK_RADIUS, dir[1] * LINK_RADIUS, length / 2],
+    normal: dir,
+  }
 }

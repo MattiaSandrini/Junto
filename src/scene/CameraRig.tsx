@@ -4,6 +4,7 @@ import { Color, Vector3 } from 'three'
 import { useAppStore, type ViewName } from '../store'
 import { sketchFK, type Project } from '../domain/sketch'
 import type { Vec3 } from '../domain/math'
+import { drawFooter, drawSnapshotAnnotations, isCompactProject, type ScreenPoint } from './snapshotAnnotations'
 
 interface ControlsLike {
   target: Vector3
@@ -99,9 +100,11 @@ export function CameraRig() {
   return null
 }
 
-/** Renders the current 3D view on a white background and downloads it as JPEG. */
+/** Renders the current 3D view on a white background, adds annotation overlays and downloads it as JPEG. */
 export function SnapshotBridge() {
   const snapshot = useAppStore((s) => s.snapshotNonce)
+  const project = useAppStore((s) => s.project)
+  const q = useAppStore((s) => s.q)
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
@@ -111,17 +114,55 @@ export function SnapshotBridge() {
     if (!snapshot || snapshot === last.current) return
     last.current = snapshot
     const previous = scene.background
+    const hidden: { obj: { visible: boolean }; was: boolean }[] = []
+    scene.traverse((o) => {
+      if (o.name === 'junto-export-hide' && o.visible) {
+        hidden.push({ obj: o, was: o.visible })
+        o.visible = false
+      }
+    })
     scene.background = new Color('#ffffff')
     gl.render(scene, camera)
-    const dataUrl = gl.domElement.toDataURL('image/jpeg', 0.92)
+
+    const source = gl.domElement
+    const scale = source.width / Math.max(1, source.clientWidth)
+    const compact = isCompactProject(project)
+    const band = Math.round((compact ? 118 : 60) * scale)
+    const out = document.createElement('canvas')
+    out.width = source.width
+    out.height = source.height + band
+    const ctx = out.getContext('2d')
+    if (!ctx) {
+      scene.background = previous
+      for (const h of hidden) h.obj.visible = h.was
+      gl.render(scene, camera)
+      return
+    }
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, out.width, out.height)
+    ctx.drawImage(source, 0, 0)
+    const projectPoint = (p: Vec3): ScreenPoint => {
+      const v = new Vector3(p[0], p[2], -p[1]).project(camera)
+      return {
+        x: (v.x * 0.5 + 0.5) * source.width,
+        y: (-v.y * 0.5 + 0.5) * source.height,
+        z: v.z,
+      }
+    }
+    camera.updateMatrixWorld()
+    drawSnapshotAnnotations(ctx, scale, projectPoint, project, q, source.height)
+    drawFooter(ctx, out.width, source.height, band, scale, project, q, compact)
+    const dataUrl = out.toDataURL('image/jpeg', 0.92)
+
     scene.background = previous
+    for (const h of hidden) h.obj.visible = h.was
     gl.render(scene, camera)
     const a = document.createElement('a')
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     a.href = dataUrl
     a.download = `junto-view-${stamp}.jpg`
     a.click()
-  }, [snapshot, gl, scene, camera])
+  }, [snapshot, gl, scene, camera, project, q])
 
   return null
 }

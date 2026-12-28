@@ -1,0 +1,27 @@
+import type { Vec3 } from './domain/math'
+
+export type ViewName = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right'
+
+export type Selection =
+  | { kind: 'joint'; id: string }
+  | { kind: 'link'; id: string }
+
+export interface MenuTarget {
+  kind: 'base' | 'joint' | 'link' | 'rail'
+  label: string
+  /** Joint id or link id owning the clicked face ('base' for the base plate). */
+  sourceId: string
+  /** Support joint for the new object; null = base (world) frame. */
+  parentJointId: string | null
+  /** Serial insertion index for new joints (-1 = base). */
+  parentIndex: number
+  offset: Vec3
+  axis: Vec3
+  surface: string
+}
+
+export interface ContextMenuState {
+  x: number
+  y: number
+  target: MenuTarget
+}

@@ -1,78 +1,35 @@
 import { create } from 'zustand'
 import {
+  baseHasChild,
   createPreset,
+  emptyProject,
   insertJoint,
+  jointHasChildJoint,
+  jointHasChildLink,
+  linkHasChildJoint,
   makeLink,
   nextJointId,
-  parseProject,
   removeJoint,
   type Joint,
   type JointType,
   type Link,
-  type LinkEndpoint,
   type PresetName,
   type Project,
 } from './domain/sketch'
+import { DEFAULT_LINK_LENGTH } from './domain/attach'
 import type { DHConvention } from './domain/dh'
-import type { Vec3 } from './domain/math'
+import { normalize } from './domain/math'
+import { clampJointValue } from './domain/limits'
+import { loadStored, scheduleStoredSave } from './storePersistence'
+import type { ContextMenuState, Selection, ViewName } from './storeTypes'
 
-const STORAGE_KEY = 'junto.project.v1'
-
-export type ViewName = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right'
-
-export type Selection =
-  | { kind: 'joint'; id: string }
-  | { kind: 'link'; id: string }
-
-export interface MenuTarget {
-  kind: 'base' | 'joint' | 'ee'
-  label: string
-  endpoint: LinkEndpoint
-  parentIndex?: number
-  offset?: Vec3
-  axis?: Vec3
-  surface?: string
-}
-
-export interface ContextMenuState {
-  x: number
-  y: number
-  target: MenuTarget
-}
-
-export interface LinkPickState {
-  from: LinkEndpoint
-}
-
-interface StoredState {
-  project: Project
-  q: Record<string, number>
-}
-
-function loadStored(): StoredState | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const data = JSON.parse(raw) as { project?: unknown; q?: Record<string, unknown> }
-    const project = parseProject(JSON.stringify(data.project))
-    const q: Record<string, number> = {}
-    if (data.q && typeof data.q === 'object') {
-      for (const [key, value] of Object.entries(data.q)) {
-        if (typeof value === 'number' && Number.isFinite(value)) q[key] = value
-      }
-    }
-    return { project, q }
-  } catch {
-    return null
-  }
-}
+export type { ContextMenuState, MenuTarget, Selection, ViewName } from './storeTypes'
 
 interface AppState {
   project: Project
   q: Record<string, number>
   selection: Selection | null
   contextMenu: ContextMenuState | null
-  linkPick: LinkPickState | null
   viewRequest: { view: ViewName; nonce: number } | null
   snapshotNonce: number
   selectJoint: (id: string | null) => void
@@ -80,13 +37,12 @@ interface AppState {
   openContextMenu: (menu: ContextMenuState) => void
   closeContextMenu: () => void
   placeJointFromMenu: (type: JointType) => void
-  startLinkFromMenu: () => void
-  cancelLinkPick: () => void
-  pickLinkEndpoint: (endpoint: LinkEndpoint) => void
+  addLinkFromMenu: () => void
+  placeEndFromMenu: () => void
+  resetWorkspace: () => void
   removeJoint: (id: string) => void
   updateJoint: (id: string, patch: Partial<Pick<Joint, 'type' | 'offset' | 'axis'>>) => void
-  updateToolOffset: (offset: Vec3) => void
-  updateLink: (id: string, patch: Partial<Pick<Link, 'from' | 'to'>>) => void
+  updateLink: (id: string, patch: Partial<Pick<Link, 'offset' | 'axis' | 'length'>>) => void
   removeLink: (id: string) => void
   setConvention: (convention: DHConvention) => void
   setQ: (id: string, value: number) => void
@@ -107,12 +63,18 @@ const firstJointSelection = (project: Project): Selection | null => {
   return first ? { kind: 'joint', id: first.id } : null
 }
 
+const selectionAfterJointRemoval = (project: Project, selection: Selection | null): Selection | null => {
+  if (!selection) return null
+  if (selection.kind === 'joint') return firstJointSelection(project)
+  const linkExists = project.links.some((l) => l.id === selection.id)
+  return linkExists ? selection : firstJointSelection(project)
+}
+
 export const useAppStore = create<AppState>((set) => ({
   project: initial.project,
   q: initial.q,
   selection: firstJointSelection(initial.project),
   contextMenu: null,
-  linkPick: null,
   viewRequest: null,
   snapshotNonce: 0,
 
@@ -120,14 +82,12 @@ export const useAppStore = create<AppState>((set) => ({
     set({
       selection: id ? { kind: 'joint', id } : null,
       contextMenu: null,
-      linkPick: null,
     }),
 
   selectLink: (id) =>
     set({
       selection: { kind: 'link', id },
       contextMenu: null,
-      linkPick: null,
     }),
 
   openContextMenu: (menu) => set({ contextMenu: menu }),
@@ -139,60 +99,81 @@ export const useAppStore = create<AppState>((set) => ({
       const ctx = state.contextMenu
       if (!ctx) return {}
       const t = ctx.target
-      if (t.kind === 'ee' || t.offset === undefined || t.axis === undefined) return {}
-      const parentIndex = t.kind === 'base' ? -1 : (t.parentIndex ?? -1)
+      // Joints mount on a free link end/side, on an empty base, or on a free
+      // prismatic rail end (rail ends take joints only).
+      const allowed =
+        (t.kind === 'link' && !linkHasChildJoint(state.project, t.sourceId)) ||
+        (t.kind === 'base' && !baseHasChild(state.project)) ||
+        (t.kind === 'rail' && !jointHasChildJoint(state.project, t.sourceId))
+      if (!allowed) return { contextMenu: null }
       const id = nextJointId(state.project)
-      const joint: Joint = { id, type, offset: t.offset, axis: t.axis }
+      const joint: Joint = { id, type, offset: t.offset, axis: normalize(t.axis) }
       return {
-        project: insertJoint(state.project, parentIndex, joint),
+        project: insertJoint(state.project, t.parentIndex, joint),
         q: { ...state.q, [id]: 0 },
         selection: { kind: 'joint', id },
         contextMenu: null,
-        linkPick: null,
       }
     }),
 
-  startLinkFromMenu: () =>
+  addLinkFromMenu: () =>
     set((state) => {
       const ctx = state.contextMenu
       if (!ctx) return {}
+      const t = ctx.target
+      // Links only mount on a joint that has no outgoing link yet, or on an empty base.
+      const allowed =
+        (t.kind === 'joint' && !jointHasChildLink(state.project, t.sourceId)) ||
+        (t.kind === 'base' && !baseHasChild(state.project))
+      if (!allowed) return { contextMenu: null }
+      const link = makeLink(state.project.links, {
+        parentJointId: t.parentJointId,
+        offset: t.offset,
+        axis: normalize(t.axis),
+        length: DEFAULT_LINK_LENGTH,
+      })
       return {
-        linkPick: { from: ctx.target.endpoint },
-        selection: null,
+        project: { ...state.project, links: [...state.project.links, link] },
+        selection: { kind: 'link', id: link.id },
         contextMenu: null,
       }
     }),
 
-  cancelLinkPick: () => set({ linkPick: null }),
-
-  pickLinkEndpoint: (endpoint) =>
+  placeEndFromMenu: () =>
     set((state) => {
-      const lp = state.linkPick
-      if (!lp) return {}
-      if (endpoint === lp.from) return {}
-      const link = makeLink(state.project.links, lp.from, endpoint)
+      const ctx = state.contextMenu
+      if (!ctx) return {}
+      const t = ctx.target
+      const allowed =
+        (t.kind === 'link' &&
+          t.surface === 'end' &&
+          !linkHasChildJoint(state.project, t.sourceId)) ||
+        (t.kind === 'rail' && t.parentIndex === state.project.joints.length - 1)
+      if (!allowed) return { contextMenu: null }
       return {
-        project: { ...state.project, links: [...state.project.links, link] },
-        selection: { kind: 'link', id: link.id },
-        linkPick: null,
+        project: { ...state.project, tool: { offset: t.offset }, eePlaced: true },
+        contextMenu: null,
       }
     }),
+
+  resetWorkspace: () =>
+    set(() => ({
+      project: emptyProject(),
+      q: {},
+      selection: null,
+      contextMenu: null,
+    })),
 
   removeJoint: (id) =>
     set((state) => {
       const project = removeJoint(state.project, id)
       const q = { ...state.q }
       delete q[id]
-      const sel = state.selection
-      const selection =
-        sel && sel.kind === 'joint' && sel.id === id
-          ? firstJointSelection(project)
-          : sel && sel.kind === 'link'
-            ? project.links.some((l) => l.id === sel.id)
-              ? sel
-              : firstJointSelection(project)
-            : sel
-      return { project, q, selection }
+      return {
+        project,
+        q,
+        selection: selectionAfterJointRemoval(project, state.selection),
+      }
     }),
 
   updateJoint: (id, patch) =>
@@ -201,11 +182,6 @@ export const useAppStore = create<AppState>((set) => ({
         ...state.project,
         joints: state.project.joints.map((j) => (j.id === id ? { ...j, ...patch } : j)),
       },
-    })),
-
-  updateToolOffset: (offset) =>
-    set((state) => ({
-      project: { ...state.project, tool: { offset } },
     })),
 
   updateLink: (id, patch) =>
@@ -229,7 +205,12 @@ export const useAppStore = create<AppState>((set) => ({
   setConvention: (convention) =>
     set((state) => ({ project: { ...state.project, convention } })),
 
-  setQ: (id, value) => set((state) => ({ q: { ...state.q, [id]: value } })),
+  setQ: (id, value) =>
+    set((state) => {
+      const joint = state.project.joints.find((j) => j.id === id)
+      const clamped = joint ? clampJointValue(joint, value) : value
+      return { q: { ...state.q, [id]: clamped } }
+    }),
 
   resetQ: () => set({ q: {} }),
 
@@ -241,7 +222,6 @@ export const useAppStore = create<AppState>((set) => ({
         q: {},
         selection: firstJointSelection(project),
         contextMenu: null,
-        linkPick: null,
       }
     }),
 
@@ -251,7 +231,6 @@ export const useAppStore = create<AppState>((set) => ({
       q: {},
       selection: firstJointSelection(project),
       contextMenu: null,
-      linkPick: null,
     }),
 
   setView: (view) =>
@@ -263,18 +242,6 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({ snapshotNonce: state.snapshotNonce + 1 })),
 }))
 
-let saveTimer: number | undefined
 useAppStore.subscribe((state) => {
-  if (typeof window === 'undefined') return
-  window.clearTimeout(saveTimer)
-  saveTimer = window.setTimeout(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ project: state.project, q: state.q }),
-      )
-    } catch {
-      // storage full or unavailable: ignore
-    }
-  }, 200)
+  scheduleStoredSave({ project: state.project, q: state.q })
 })

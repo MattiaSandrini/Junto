@@ -1,10 +1,16 @@
 import type { DHConvention } from './dh'
+import { PRISMATIC_RAIL_HALF } from './attach'
 import {
   alignZToAxis,
   identity,
+  invertRigid,
+  length,
   mul,
+  normalize,
   originOf,
   rotationZ,
+  transformDirection,
+  transformPoint,
   translation,
   type Mat4,
   type Vec3,
@@ -21,26 +27,33 @@ export interface Joint {
   axis: Vec3
 }
 
-/** A link endpoint: the base frame ('base'), a joint id, or the end effector ('ee'). */
-export type LinkEndpoint = string
-
+/**
+ * A link is a placed beam primitive. Its base point (`offset`) and direction
+ * (`axis`) are expressed in the distal frame of the support joint, or in the
+ * base (world) frame when `parentJointId` is null. The beam starts at the base
+ * point and extends `length` units along `axis`.
+ */
 export interface Link {
   id: string
-  from: LinkEndpoint
-  to: LinkEndpoint
+  /** Support joint id, or null when mounted on the base (world) frame. */
+  parentJointId: string | null
+  /** Base point of the beam in the support distal frame. */
+  offset: Vec3
+  /** Unit direction of the beam in the support distal frame. */
+  axis: Vec3
+  /** Beam length. */
+  length: number
 }
 
 export interface Project {
   schemaVersion: 1
   convention: DHConvention
   joints: Joint[]
-  /**
-   * Explicit, user-editable links. Each link is a visual beam between two
-   * endpoints (base, a joint, or the end effector); links do not affect kinematics.
-   */
   links: Link[]
   /** End-effector / tool offset in the last joint's distal frame. */
   tool: { offset: Vec3 }
+  /** True once the end effector has been placed (or loaded from a project). */
+  eePlaced: boolean
 }
 
 export interface JointPose {
@@ -64,31 +77,56 @@ function mk(id: string, type: JointType, offset: Vec3, axis: Vec3): Joint {
   return { id, type, offset, axis }
 }
 
-/** Generate the default chain links: base -> J1 -> ... -> Jn -> end effector. */
-export function defaultLinksFor(joints: Joint[]): Link[] {
-  if (joints.length === 0) return []
+/** Blank workspace: no joints, no links, end effector at the origin. */
+export function emptyProject(): Project {
+  return {
+    schemaVersion: 1,
+    convention: 'standard',
+    joints: [],
+    links: [],
+    tool: { offset: [0, 0, 0] },
+    eePlaced: false,
+  }
+}
+
+/** Chain links that reproduce the default beams between consecutive joints and the tool. */
+export function defaultLinksFor(joints: Joint[], toolOffset: Vec3): Link[] {
   const links: Link[] = []
   let n = 1
-  const push = (from: LinkEndpoint, to: LinkEndpoint) => {
-    links.push({ id: `link-${n++}`, from, to })
+  const push = (parentJointId: string | null, offset: Vec3, axis: Vec3, len: number) => {
+    if (len < 1e-6) return
+    links.push({
+      id: `link-${n++}`,
+      parentJointId,
+      offset,
+      axis: normalize(axis),
+      length: len,
+    })
   }
-  push('base', joints[0].id)
-  for (let i = 0; i < joints.length - 1; i++) push(joints[i].id, joints[i + 1].id)
-  push(joints[joints.length - 1].id, 'ee')
+  if (joints.length > 0) {
+    const first = joints[0]
+    push(null, [0, 0, 0], first.offset, length(first.offset))
+    for (let i = 0; i < joints.length - 1; i++) {
+      push(joints[i].id, [0, 0, 0], joints[i + 1].offset, length(joints[i + 1].offset))
+    }
+    const last = joints[joints.length - 1]
+    push(last.id, [0, 0, 0], toolOffset, length(toolOffset))
+  }
   return links
 }
 
 /** Create a link with a fresh unique id given the existing links. */
-export function makeLink(links: Link[], from: LinkEndpoint, to: LinkEndpoint): Link {
+export function makeLink(links: Link[], init: Omit<Link, 'id'>): Link {
   const used = new Set(links.map((l) => l.id))
   let n = 1
   while (used.has(`link-${n}`)) n++
-  return { id: `link-${n}`, from, to }
+  return { id: `link-${n}`, ...init }
 }
 
 export function createPreset(name: PresetName): Project {
   let joints: Joint[]
   let tool: Vec3
+  let links: Link[] | undefined
   switch (name) {
     case '2R planar':
       joints = [
@@ -109,17 +147,21 @@ export function createPreset(name: PresetName): Project {
       joints = [
         mk('scara-j1', 'revolute', [0, 0, 0], [0, 0, 1]),
         mk('scara-j2', 'revolute', [0.55, 0, 0], [0, 0, 1]),
-        mk('scara-j3', 'prismatic', [0.45, 0, 0], [0, 0, 1]),
+        // Vertical quill pointing down; positive d extends the tool downwards.
+        mk('scara-j3', 'prismatic', [0.45, 0, 0], [0, 0, -1]),
       ]
-      tool = [0, 0, -0.15]
+      // The end effector sits directly on the lower end of the prismatic rail.
+      tool = [0, 0, PRISMATIC_RAIL_HALF]
+      links = defaultLinksFor(joints, [0, 0, 0])
       break
   }
   return {
     schemaVersion: 1,
     convention: 'standard',
     joints,
-    links: defaultLinksFor(joints),
+    links: links ?? defaultLinksFor(joints, tool),
     tool: { offset: tool },
+    eePlaced: true,
   }
 }
 
@@ -133,48 +175,70 @@ export function nextJointId(project: Project): string {
  * Insert `joint` into the serial chain right after the joint at `parentIndex`
  * (-1 attaches to the base frame, i.e. inserts at the front). Joints that
  * follow the insertion point keep their local mount values and therefore
- * become children of the new joint. The chain edge between the previous and
- * next endpoint is replaced by two edges through the new joint.
+ * become children of the new joint. Links stay attached to their support.
  */
 export function insertJoint(project: Project, parentIndex: number, joint: Joint): Project {
   const joints0 = project.joints
   const raw = parentIndex + 1
   const index = Math.max(0, Math.min(joints0.length, raw))
-  const prevRef: LinkEndpoint = index === 0 ? 'base' : joints0[index - 1].id
-  const nextRef: LinkEndpoint = index === joints0.length ? 'ee' : joints0[index].id
   const joints = [...joints0.slice(0, index), joint, ...joints0.slice(index)]
-  let links = project.links.filter(
-    (l) =>
-      !(
-        (l.from === prevRef && l.to === nextRef) ||
-        (l.from === nextRef && l.to === prevRef)
-      ),
-  )
-  links = [...links, makeLink(links, prevRef, joint.id)]
-  links = [...links, makeLink(links, joint.id, nextRef)]
-  return { ...project, joints, links }
+  return { ...project, joints }
 }
 
-/** Remove a joint and every link attached to it; reconnects the chain edge if possible. */
+/** Remove a joint and the links mounted on it. */
 export function removeJoint(project: Project, jointId: string): Project {
   const idx = project.joints.findIndex((j) => j.id === jointId)
   if (idx < 0) return project
   const joints = project.joints.filter((j) => j.id !== jointId)
-  const prevRef: LinkEndpoint = idx === 0 ? 'base' : project.joints[idx - 1].id
-  const nextRef: LinkEndpoint =
-    idx === project.joints.length - 1 ? 'ee' : project.joints[idx + 1].id
-  const hasEdge = (a: LinkEndpoint, b: LinkEndpoint) =>
-    project.links.some(
-      (l) => (l.from === a && l.to === b) || (l.from === b && l.to === a),
-    )
-  const reconnect =
-    prevRef !== nextRef &&
-    hasEdge(prevRef, jointId) &&
-    hasEdge(jointId, nextRef) &&
-    !hasEdge(prevRef, nextRef)
-  let links = project.links.filter((l) => l.from !== jointId && l.to !== jointId)
-  if (reconnect) links = [...links, makeLink(links, prevRef, nextRef)]
+  const links = project.links.filter((l) => l.parentJointId !== jointId)
   return { ...project, joints, links }
+}
+
+/** True when the base already has its single child (a joint or a link). */
+export function baseHasChild(project: Project): boolean {
+  return project.joints.length > 0 || project.links.some((l) => l.parentJointId === null)
+}
+
+/** True when a joint already has its outgoing link. */
+export function jointHasChildLink(project: Project, jointId: string): boolean {
+  return project.links.some((l) => l.parentJointId === jointId)
+}
+
+/** True when a joint already has a child joint further down the serial chain. */
+export function jointHasChildJoint(project: Project, jointId: string): boolean {
+  const index = project.joints.findIndex((j) => j.id === jointId)
+  return index >= 0 && index + 1 < project.joints.length
+}
+
+/**
+ * True when a link already carries its child joint. In the serial chain the
+ * link mounted on joint i (or on the base) is the edge to the next joint in
+ * the chain (i + 1); it is occupied when that joint exists.
+ */
+export function linkHasChildJoint(project: Project, linkId: string): boolean {
+  const link = project.links.find((l) => l.id === linkId)
+  if (!link) return true
+  const supportIndex = linkSupportIndex(project, link)
+  if (supportIndex < 0 && link.parentJointId) return true
+  return supportIndex + 1 < project.joints.length
+}
+
+/** Index of the support joint of a link; -1 when mounted on the base frame. */
+export function linkSupportIndex(project: Project, link: Link): number {
+  if (!link.parentJointId) return -1
+  return project.joints.findIndex((j) => j.id === link.parentJointId)
+}
+
+/** World matrix of the link's local frame (z along the beam, base at the origin). */
+export function linkFrame(project: Project, fk: SketchPose, link: Link): Mat4 | null {
+  const idx = linkSupportIndex(project, link)
+  if (link.parentJointId && idx < 0) return null
+  const support = idx >= 0 ? fk.joints[idx].distal : identity()
+  const rel = mul(
+    translation(link.offset[0], link.offset[1], link.offset[2]),
+    alignZToAxis(link.axis),
+  )
+  return mul(support, rel)
 }
 
 /**
@@ -215,6 +279,57 @@ function isVec3(v: unknown): v is Vec3 {
   )
 }
 
+interface LegacyLink {
+  id: string
+  from: string
+  to: string
+}
+
+function isLegacyLink(raw: Record<string, unknown>): boolean {
+  return typeof raw.from === 'string' && typeof raw.to === 'string'
+}
+
+/** Convert old endpoint-based links into placed beams using the zero pose. */
+function migrateLegacyLinks(
+  projectBase: Project,
+  rawLinks: LegacyLink[],
+): Link[] {
+  const fk = sketchFK(projectBase, {})
+  const pointOf = (ref: string): Vec3 | null => {
+    if (ref === 'base') return [0, 0, 0]
+    if (ref === 'ee') return fk.eeOrigin
+    const idx = projectBase.joints.findIndex((j) => j.id === ref)
+    return idx >= 0 ? fk.joints[idx].origin : null
+  }
+  const out: Link[] = []
+  for (const raw of rawLinks) {
+    const a = pointOf(raw.from)
+    const b = pointOf(raw.to)
+    if (!a || !b) continue
+    const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    const len = length(d)
+    if (len < 1e-6) continue
+    let parentJointId: string | null = null
+    if (raw.from !== 'base' && raw.from !== 'ee') {
+      const idx = projectBase.joints.findIndex((j) => j.id === raw.from)
+      if (idx >= 0) parentJointId = raw.from
+    }
+    const idx = parentJointId
+      ? projectBase.joints.findIndex((j) => j.id === parentJointId)
+      : -1
+    const support = idx >= 0 ? fk.joints[idx].distal : identity()
+    const inv = invertRigid(support)
+    out.push({
+      id: raw.id,
+      parentJointId,
+      offset: transformPoint(inv, a),
+      axis: normalize(transformDirection(inv, d)),
+      length: len,
+    })
+  }
+  return out
+}
+
 export function parseProject(text: string): Project {
   let data: unknown
   try {
@@ -248,17 +363,32 @@ export function parseProject(text: string): Project {
     return { id: j.id, type: j.type, offset: j.offset, axis: j.axis }
   })
 
-  const isEndpoint = (v: unknown): v is LinkEndpoint =>
-    typeof v === 'string' && (v === 'base' || v === 'ee' || ids.has(v))
+  const toolRaw = obj.tool as Record<string, unknown> | undefined
+  if (!toolRaw || !isVec3(toolRaw.offset)) throw new Error('Missing tool offset.')
+  const tool = { offset: toolRaw.offset }
+
+  const eePlaced =
+    typeof obj.eePlaced === 'boolean'
+      ? obj.eePlaced
+      : tool.offset[0] !== 0 || tool.offset[1] !== 0 || tool.offset[2] !== 0
+  const projectBase: Project = {
+    schemaVersion: 1,
+    convention: obj.convention,
+    joints,
+    links: [],
+    tool,
+    eePlaced,
+  }
 
   let links: Link[]
   if (obj.links === undefined) {
-    // Migration: older projects had implicit chain links.
-    links = defaultLinksFor(joints)
+    links = defaultLinksFor(joints, tool.offset)
   } else {
     if (!Array.isArray(obj.links)) throw new Error('Missing links array.')
     const linkIds = new Set<string>()
-    links = obj.links.map((raw, index) => {
+    const parsed: unknown[] = []
+    for (let index = 0; index < obj.links.length; index++) {
+      const raw = obj.links[index]
       if (!raw || typeof raw !== 'object') throw new Error(`Link ${index + 1} is invalid.`)
       const l = raw as Record<string, unknown>
       if (typeof l.id !== 'string' || l.id.trim() === '') {
@@ -266,20 +396,37 @@ export function parseProject(text: string): Project {
       }
       if (linkIds.has(l.id)) throw new Error(`Duplicate link id "${l.id}".`)
       linkIds.add(l.id)
-      if (!isEndpoint(l.from) || !isEndpoint(l.to)) {
-        throw new Error(`Link ${l.id} references an unknown endpoint.`)
-      }
-      return { id: l.id, from: l.from, to: l.to }
-    })
+      parsed.push(l)
+    }
+    if (parsed.length > 0 && parsed.every((l) => isLegacyLink(l as Record<string, unknown>))) {
+      links = migrateLegacyLinks(
+        projectBase,
+        parsed as LegacyLink[],
+      )
+    } else {
+      links = parsed.map((raw, index) => {
+        const l = raw as Record<string, unknown>
+        const parent = l.parentJointId
+        if (parent !== null && (typeof parent !== 'string' || !ids.has(parent))) {
+          throw new Error(`Link ${l.id as string} is mounted on an unknown joint.`)
+        }
+        if (!isVec3(l.offset)) throw new Error(`Link ${index + 1} has an invalid offset.`)
+        if (!isVec3(l.axis) || length(l.axis) < 1e-9) {
+          throw new Error(`Link ${index + 1} needs a non-zero axis.`)
+        }
+        if (typeof l.length !== 'number' || !Number.isFinite(l.length) || l.length <= 0) {
+          throw new Error(`Link ${index + 1} has an invalid length.`)
+        }
+        return {
+          id: l.id as string,
+          parentJointId: parent,
+          offset: l.offset,
+          axis: normalize(l.axis),
+          length: l.length,
+        }
+      })
+    }
   }
 
-  const toolRaw = obj.tool as Record<string, unknown> | undefined
-  if (!toolRaw || !isVec3(toolRaw.offset)) throw new Error('Missing tool offset.')
-  return {
-    schemaVersion: 1,
-    convention: obj.convention,
-    joints,
-    links,
-    tool: { offset: toolRaw.offset },
-  }
+  return { ...projectBase, links }
 }

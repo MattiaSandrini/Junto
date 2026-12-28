@@ -1,0 +1,31 @@
+import type { Project } from '../domain/sketch'
+
+export function fmt(value: number, digits = 3): string {
+  if (!Number.isFinite(value)) return '0'
+  const r = Number(value.toFixed(digits))
+  return String(r)
+}
+
+export function endpointLabel(project: Project, ref: string): string {
+  if (ref === 'base') return 'Base'
+  if (ref === 'ee') return 'EE'
+  const idx = project.joints.findIndex((j) => j.id === ref)
+  return idx >= 0 ? `J${idx + 1}` : '?'
+}
+
+export function linkEndpoints(
+  project: Project,
+  link: { parentJointId: string | null },
+): { from: string; to: string } {
+  const supportIndex = link.parentJointId
+    ? project.joints.findIndex((j) => j.id === link.parentJointId)
+    : -1
+  const from = link.parentJointId
+    ? supportIndex >= 0
+      ? `J${supportIndex + 1}`
+      : '?'
+    : 'Base'
+  const nextJoint = project.joints[supportIndex + 1]
+  const to = nextJoint ? `J${supportIndex + 2}` : project.eePlaced ? 'EE' : '—'
+  return { from, to }
+}

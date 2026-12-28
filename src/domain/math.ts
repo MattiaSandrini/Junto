@@ -143,3 +143,20 @@ export function alignZToAxis(axis: Vec3): Mat4 {
   const r22 = 1 + k * (vz * vz - s2)
   return [r00, r01, r02, 0, r10, r11, r12, 0, r20, r21, r22, 0, 0, 0, 0, 1]
 }
+
+/** Inverse of a rigid transform (rotation + translation, row-major). */
+export function invertRigid(m: Mat4): Mat4 {
+  const r00 = m[0], r01 = m[1], r02 = m[2]
+  const r10 = m[4], r11 = m[5], r12 = m[6]
+  const r20 = m[8], r21 = m[9], r22 = m[10]
+  const tx = m[3], ty = m[7], tz = m[11]
+  const itx = -(r00 * tx + r10 * ty + r20 * tz)
+  const ity = -(r01 * tx + r11 * ty + r21 * tz)
+  const itz = -(r02 * tx + r12 * ty + r22 * tz)
+  return [
+    r00, r10, r20, itx,
+    r01, r11, r21, ity,
+    r02, r12, r22, itz,
+    0, 0, 0, 1,
+  ]
+}

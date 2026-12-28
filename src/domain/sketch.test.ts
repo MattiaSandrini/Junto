@@ -53,6 +53,7 @@ describe('sketchFK', () => {
       joints: [],
       links: [],
       tool: { offset: [0.1, 0.2, 0.3] },
+      eePlaced: true,
     }
     const fk = sketchFK(p)
     expect(approxEqualVec(fk.eeOrigin, [0.1, 0.2, 0.3], 1e-12)).toBe(true)
@@ -89,6 +90,7 @@ describe('sketchFK', () => {
       ],
       links: [],
       tool: { offset: [0, 0, 0] },
+      eePlaced: false,
     }
     const fk = sketchFK(p, { p1: 2 })
     const s = Math.SQRT2
@@ -98,7 +100,9 @@ describe('sketchFK', () => {
   it('keeps the tool rigid with the last joint', () => {
     const p = createPreset('SCARA')
     const fk0 = sketchFK(p)
-    const fkQ = sketchFK(p, { 'scara-j3': -0.4 })
+    // SCARA J3 is prismatic pointing down (axis [0, 0, -1]): positive d moves
+    // the rail, and the tool mounted on its end, downward.
+    const fkQ = sketchFK(p, { 'scara-j3': 0.4 })
     const delta: Vec3 = [
       fkQ.eeOrigin[0] - fk0.eeOrigin[0],
       fkQ.eeOrigin[1] - fk0.eeOrigin[1],
@@ -169,57 +173,49 @@ describe('links', () => {
     axis: [0, 0, 1] as Vec3,
   })
 
-  it('creates default chain links for presets', () => {
+  it('creates placed chain links for presets', () => {
     const p = createPreset('2R planar')
-    expect(p.links.map((l) => [l.from, l.to])).toEqual([
-      ['base', '2r-j1'],
-      ['2r-j1', '2r-j2'],
-      ['2r-j2', 'ee'],
+    expect(p.links.map((l) => [l.parentJointId, l.length])).toEqual([
+      ['2r-j1', 0.6],
+      ['2r-j2', 0.5],
     ])
+    expect(approxEqualVec(p.links[0].offset, [0, 0, 0], 1e-12)).toBe(true)
+    expect(approxEqualVec(p.links[0].axis, [1, 0, 0], 1e-12)).toBe(true)
   })
 
-  it('rewires the chain edge on insert', () => {
+  it('keeps links attached to their support on joint insert', () => {
     const base = createPreset('2R planar')
     const mid = insertJoint(base, 0, mk('new'))
-    expect(mid.links.some((l) => l.from === '2r-j1' && l.to === '2r-j2')).toBe(false)
-    expect(mid.links.some((l) => l.from === '2r-j1' && l.to === 'new')).toBe(true)
-    expect(mid.links.some((l) => l.from === 'new' && l.to === '2r-j2')).toBe(true)
-    expect(new Set(mid.links.map((l) => l.id)).size).toBe(mid.links.length)
-
-    const atBase = insertJoint(base, -1, mk('new'))
-    expect(atBase.links.some((l) => l.from === 'base' && l.to === 'new')).toBe(true)
-    expect(atBase.links.some((l) => l.from === 'new' && l.to === '2r-j1')).toBe(true)
-
-    const atEnd = insertJoint(base, 1, mk('new'))
-    expect(atEnd.links.some((l) => l.from === '2r-j2' && l.to === 'new')).toBe(true)
-    expect(atEnd.links.some((l) => l.from === 'new' && l.to === 'ee')).toBe(true)
+    expect(mid.links).toEqual(base.links)
   })
 
-  it('removes links on joint removal and reconnects neighbors', () => {
+  it('removes links mounted on a removed joint', () => {
     const base = createPreset('3R spatial')
     const removed = removeJoint(base, '3r-j2')
     expect(removed.joints.map((j) => j.id)).toEqual(['3r-j1', '3r-j3'])
-    expect(removed.links.some((l) => l.from === '3r-j2' || l.to === '3r-j2')).toBe(false)
-    expect(removed.links.some((l) => l.from === '3r-j1' && l.to === '3r-j3')).toBe(true)
+    expect(removed.links.some((l) => l.parentJointId === '3r-j2')).toBe(false)
   })
 
-  it('migrates projects without a links field', () => {
+  it('migrates legacy endpoint links into placed beams', () => {
     const p = createPreset('2R planar')
     const raw = JSON.parse(JSON.stringify(p))
-    delete raw.links
+    raw.links = [
+      { id: 'l-base', from: 'base', to: '2r-j1' },
+      { id: 'l-12', from: '2r-j1', to: '2r-j2' },
+      { id: 'l-ee', from: '2r-j2', to: 'ee' },
+    ]
     const parsed = parseProject(JSON.stringify(raw))
-    expect(parsed.links.map((l) => [l.from, l.to])).toEqual([
-      ['base', '2r-j1'],
-      ['2r-j1', '2r-j2'],
-      ['2r-j2', 'ee'],
-    ])
+    expect(parsed.links.map((l) => l.parentJointId)).toEqual(['2r-j1', '2r-j2'])
+    // Lengths come from subtracting endpoint positions: compare within FP tolerance.
+    expect(parsed.links[0].length).toBeCloseTo(0.6, 12)
+    expect(parsed.links[1].length).toBeCloseTo(0.5, 12)
   })
 
-  it('rejects links with unknown endpoints', () => {
+  it('rejects links mounted on unknown joints', () => {
     const p = createPreset('2R planar')
     const raw = JSON.parse(JSON.stringify(p))
-    raw.links[0].to = 'ghost'
-    expect(() => parseProject(JSON.stringify(raw))).toThrow(/unknown endpoint/i)
+    raw.links[0].parentJointId = 'ghost'
+    expect(() => parseProject(JSON.stringify(raw))).toThrow(/unknown joint/i)
   })
 })
 
