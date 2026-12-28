@@ -2924,7 +2924,8 @@ input[type='range'] {
 .canvas-sheet {
   position: absolute;
   left: 282px;
-  right: 20px;
+  right: auto;
+  width: min(700px, calc(100% - 302px));
   bottom: 20px;
   height: 252px;
   z-index: 10;
@@ -2979,7 +2980,7 @@ input[type='range'] {
 }
 
 .canvas-sheet .dh-row {
-  grid-template-columns: 62px repeat(4, minmax(0, 1fr));
+  grid-template-columns: 44px repeat(4, 58px);
   padding: 5px 6px;
   font-size: 11px;
 }
@@ -3191,6 +3192,8 @@ input[type='range'] {
 
   .app-canvas .canvas-sheet {
     left: 16px;
+    right: 20px;
+    width: auto;
     height: 236px;
     grid-template-columns: minmax(0, 1fr) 270px;
   }
