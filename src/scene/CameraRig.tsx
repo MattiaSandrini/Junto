@@ -5,6 +5,7 @@ import { useAppStore, type ViewName } from '../store'
 import { sketchFK, type Project } from '../domain/sketch'
 import type { Vec3 } from '../domain/math'
 import { drawFooter, drawSnapshotAnnotations, type ScreenPoint } from './snapshotAnnotations'
+import { addJpegMetadata } from './jpegMetadata'
 
 interface ControlsLike {
   target: Vector3
@@ -274,7 +275,13 @@ export function SnapshotBridge() {
     camera.updateMatrixWorld()
     drawSnapshotAnnotations(ctx, scale, projectPoint, project, q, source.height, snapshotMode)
     drawFooter(ctx, out.width, source.height, band, scale, project, q)
-    const dataUrl = out.toDataURL('image/jpeg', 0.92)
+    const dataUrl = addJpegMetadata(out.toDataURL('image/jpeg', 0.92), {
+      description:
+        'Junto - a hands-on 3D lab for learning the Denavit-Hartenberg convention - https://github.com/MattiaSandrini/Junto',
+      software: 'Junto (https://github.com/MattiaSandrini/Junto)',
+      artist: 'Mattia Sandrini',
+      copyright: 'MIT License - https://github.com/MattiaSandrini/Junto',
+    })
 
     gl.setPixelRatio(prevRatio)
     gl.setSize(prevSize.x, prevSize.y, false)
