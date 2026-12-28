@@ -69,19 +69,23 @@ export function TopBar() {
 
       <nav className="tabs" role="tablist" aria-label="Workspace">
         <button
+          id="tab-builder"
           className={`tab ${activeTab === 'builder' ? 'active' : ''}`}
           type="button"
           role="tab"
           aria-selected={activeTab === 'builder'}
+          aria-controls="workspace-view"
           onClick={() => setActiveTab('builder')}
         >
           Robot Builder
         </button>
         <button
+          id="tab-frames"
           className={`tab ${activeTab === 'frames' ? 'active' : ''}`}
           type="button"
           role="tab"
           aria-selected={activeTab === 'frames'}
+          aria-controls="workspace-view"
           onClick={() => setActiveTab('frames')}
         >
           Frames Lab
@@ -120,12 +124,13 @@ export function TopBar() {
           </button>
           {projectMenu && (
             <div className="project-menu" role="menu">
-              <button type="button" className="menu-item" onClick={doExport}>
+              <button type="button" className="menu-item" role="menuitem" onClick={doExport}>
                 Export JSON
               </button>
               <button
                 type="button"
                 className="menu-item"
+                role="menuitem"
                 onClick={() => fileRef.current?.click()}
               >
                 Import JSON
@@ -134,6 +139,7 @@ export function TopBar() {
               <button
                 type="button"
                 className="menu-item danger"
+                role="menuitem"
                 onClick={() => {
                   setProjectMenu(false)
                   setConfirmReset(true)

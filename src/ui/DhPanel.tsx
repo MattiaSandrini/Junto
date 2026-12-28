@@ -118,7 +118,7 @@ export function DhPanel() {
             }
             const aLink = linkFor(row.params.a)
             const dLink = isPrismatic ? null : linkFor(row.params.d)
-            const dPair = dLink ? null : isPrismatic ? null : pairSymbol(row.params.d)
+            const dPair = !dLink && !isPrismatic ? pairSymbol(row.params.d) : null
             const aSymbol = aLink ? linkLabel(aLink.idx + 1) : null
             const dSymbol = dLink ? linkLabel(dLink.idx + 1) : dPair
             const aIsLink = aSymbol !== null
@@ -151,15 +151,7 @@ export function DhPanel() {
                       : fixedDistance(row.params.d)}
                 </span>
                 <span>{fixedAngle(row.params.alpha)}</span>
-                <span
-                  className={
-                    aIsLink
-                      ? 'dh-link'
-                      : Math.abs(row.params.a) < EPS
-                        ? undefined
-                        : undefined
-                  }
-                >
+                <span className={aIsLink ? 'dh-link' : undefined}>
                   {aIsLink
                     ? aSymbol
                     : Math.abs(row.params.a) < EPS
@@ -184,7 +176,7 @@ export function DhPanel() {
           >
             Show solution
           </button>
-          <span className={`residual-pill ${exact ? 'exact' : 'error'}`}>
+          <span className={`residual-pill ${exact ? 'exact' : 'error'}`} role="status">
             {exact ? 'OK' : 'error'}
           </span>
         </div>

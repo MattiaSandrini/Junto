@@ -7,12 +7,14 @@ export function NumInput({
   step = 0.05,
   min,
   max,
+  ariaLabel,
 }: {
   value: number
   onChange: (value: number) => void
   step?: number
   min?: number
   max?: number
+  ariaLabel?: string
 }) {
   const clamp = (n: number) => {
     let v = n
@@ -31,6 +33,7 @@ export function NumInput({
     <input
       className="num"
       type="number"
+      aria-label={ariaLabel}
       step={step}
       value={text}
       onChange={(e) => {

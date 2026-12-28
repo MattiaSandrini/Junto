@@ -29,6 +29,14 @@ body {
   font-size: 13px;
 }
 
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -175,6 +183,17 @@ input[type='number'],
   gap: 4px;
 }
 
+.chain-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.chain-item .chain-row {
+  flex: 1;
+  min-width: 0;
+}
+
 .chain-row {
   width: 100%;
   display: flex;
@@ -235,10 +254,20 @@ input[type='number'],
 }
 
 .remove {
-  margin-left: auto;
-  color: var(--muted);
-  padding: 0 4px;
+  width: 22px;
+  height: 22px;
+  margin-left: 0;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 0;
   border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
   cursor: pointer;
 }
 
@@ -764,9 +793,9 @@ select.full {
 
 .frame-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto 20px;
+  grid-template-columns: minmax(0, 1fr) 20px;
   align-items: center;
-  gap: 7px;
+  gap: 4px;
   width: 100%;
   padding: 6px 7px;
   border: 1px solid transparent;
@@ -775,11 +804,31 @@ select.full {
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
-button.frame-row:hover {
+.frame-row:hover {
   background: rgba(255, 255, 255, 0.07);
+}
+
+.frame-select {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+button.frame-select {
+  cursor: pointer;
 }
 
 .frame-row.selected {
@@ -789,7 +838,6 @@ button.frame-row:hover {
 
 .frame-row.reference,
 .frame-row.baseline {
-  cursor: default;
   border-style: dashed;
 }
 
@@ -1285,8 +1333,12 @@ button.dh-row:hover {
   justify-content: center;
   width: 20px;
   height: 20px;
+  padding: 0;
+  border: 0;
   border-radius: 6px;
+  background: transparent;
   color: #94a3b8;
+  font: inherit;
   cursor: pointer;
 }
 

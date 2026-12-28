@@ -33,6 +33,11 @@ function useKeyboardShortcuts() {
         s.closeContextMenu()
         return
       }
+      if (e.key === 'Home' && !isTypingTarget(document.activeElement as HTMLElement | null)) {
+        e.preventDefault()
+        s.setView('iso')
+        return
+      }
       if (e.key !== 'Delete' && e.key !== 'Backspace') return
       if (isTypingTarget(document.activeElement as HTMLElement | null)) return
       if (!s.selection) return
@@ -55,7 +60,12 @@ export default function App() {
     <div className="app">
       <TopBar />
       <div className="workspace">
-        <main className="viewport">
+        <main
+          id="workspace-view"
+          className="viewport"
+          role="tabpanel"
+          aria-labelledby={activeTab === 'builder' ? 'tab-builder' : 'tab-frames'}
+        >
           <Canvas
             gl={{ preserveDrawingBuffer: true, antialias: true }}
             camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}

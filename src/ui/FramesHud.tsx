@@ -30,19 +30,15 @@ export function FramesHud() {
   const eyeButton = (id: string, label: string) => {
     const hidden = hiddenFrameIds.includes(id)
     return (
-      <span
-        role="button"
-        tabIndex={-1}
+      <button
+        type="button"
         className={`frame-eye${hidden ? ' hidden' : ''}`}
         title={hidden ? `Show ${label}` : `Hide ${label}`}
         aria-label={hidden ? `Show ${label}` : `Hide ${label}`}
-        onClick={(e) => {
-          e.stopPropagation()
-          toggleFrameVisibility(id)
-        }}
+        onClick={() => toggleFrameVisibility(id)}
       >
         <EyeIcon hidden={hidden} />
-      </span>
+      </button>
     )
   }
 
@@ -90,9 +86,11 @@ export function FramesHud() {
               key={base.frame.id}
               className={`frame-row baseline${frameHidden ? ' frame-hidden' : ''}`}
             >
-              <span className="frame-name"><FrameName label={base.label} /></span>
-              <span className="frame-desc">Base frame</span>
-              <span className="frame-state base">base</span>
+              <div className="frame-select">
+                <span className="frame-name"><FrameName label={base.label} /></span>
+                <span className="frame-desc">Base frame</span>
+                <span className="frame-state base">base</span>
+              </div>
               {eyeButton(base.frame.id, base.label)}
             </div>
           )
@@ -101,19 +99,25 @@ export function FramesHud() {
           const status = analysis.frame0
           const stateClass = !framesChecked ? 'pending' : status.valid ? 'valid' : 'invalid'
           const frameHidden = hiddenFrameIds.includes(DH_BASE_FRAME_ID)
+          const selected = selectedId === DH_BASE_FRAME_ID
           return (
-            <button
-              type="button"
-              className={`frame-row ${selectedId === DH_BASE_FRAME_ID ? 'selected' : ''}${frameHidden ? ' frame-hidden' : ''}`}
-              onClick={() => selectFrame(DH_BASE_FRAME_ID)}
+            <div
+              className={`frame-row${selected ? ' selected' : ''}${frameHidden ? ' frame-hidden' : ''}`}
             >
-              <span className="frame-name"><FrameName label={status.label} /></span>
-              <span className="frame-desc">DH base · {jointLabel(1)} axis</span>
-              <span className={`frame-state ${stateClass}`}>
-                {!framesChecked ? '·' : status.valid ? '✓' : '!'}
-              </span>
+              <button
+                type="button"
+                className="frame-select"
+                aria-current={selected || undefined}
+                onClick={() => selectFrame(DH_BASE_FRAME_ID)}
+              >
+                <span className="frame-name"><FrameName label={status.label} /></span>
+                <span className="frame-desc">DH base · {jointLabel(1)} axis</span>
+                <span className={`frame-state ${stateClass}`}>
+                  {!framesChecked ? '·' : status.valid ? '✓' : '!'}
+                </span>
+              </button>
               {eyeButton(DH_BASE_FRAME_ID, status.label)}
-            </button>
+            </div>
           )
         })()}
         {analysis.frames.map((status) => {
@@ -130,27 +134,35 @@ export function FramesHud() {
             </span>
           )
           const frameHidden = hiddenFrameIds.includes(status.frame.id)
+          const selected = selectedId === status.frame.id
           return (
-            <button
+            <div
               key={status.frame.id}
-              type="button"
-              className={`frame-row ${selectedId === status.frame.id ? 'selected' : ''}${frameHidden ? ' frame-hidden' : ''}`}
-              onClick={() => selectFrame(status.frame.id)}
+              className={`frame-row${selected ? ' selected' : ''}${frameHidden ? ' frame-hidden' : ''}`}
             >
-              <span className="frame-name"><FrameName label={status.label} /></span>
-              <span className="frame-desc">Attached to {jointLabel(status.index)}</span>
-              {state}
+              <button
+                type="button"
+                className="frame-select"
+                aria-current={selected || undefined}
+                onClick={() => selectFrame(status.frame.id)}
+              >
+                <span className="frame-name"><FrameName label={status.label} /></span>
+                <span className="frame-desc">Attached to {jointLabel(status.index)}</span>
+                {state}
+              </button>
               {eyeButton(status.frame.id, status.label)}
-            </button>
+            </div>
           )
         })}
         {project.eePlaced && (
           <div
             className={`frame-row reference${hiddenFrameIds.includes('frame-ee-reference') ? ' frame-hidden' : ''}`}
           >
-            <span className="frame-name"><FrameName label="F_e" /></span>
-            <span className="frame-desc" title="End-effector reference">Tool reference</span>
-            <span className="frame-state tool">tool</span>
+            <div className="frame-select">
+              <span className="frame-name"><FrameName label="F_e" /></span>
+              <span className="frame-desc" title="End-effector reference">Tool reference</span>
+              <span className="frame-state tool">tool</span>
+            </div>
             {eyeButton('frame-ee-reference', 'F_e')}
           </div>
         )}

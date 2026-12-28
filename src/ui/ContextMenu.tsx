@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAppStore } from '../store'
 import { canAttachJoint, canAttachLink, canPlaceEndEffector } from '../domain/sketch'
 
@@ -9,6 +9,8 @@ export function ContextMenu() {
   const placeJointFromMenu = useAppStore((s) => s.placeJointFromMenu)
   const addLinkFromMenu = useAppStore((s) => s.addLinkFromMenu)
   const placeEndFromMenu = useAppStore((s) => s.placeEndFromMenu)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState({ left: 0, top: 0 })
 
   useEffect(() => {
     if (!menu) return
@@ -20,6 +22,19 @@ export function ContextMenu() {
     window.addEventListener('pointerdown', onDown)
     return () => window.removeEventListener('pointerdown', onDown)
   }, [menu, closeContextMenu])
+
+  // Keep the menu inside the viewport and move keyboard focus into it.
+  useLayoutEffect(() => {
+    if (!menu) return
+    const el = menuRef.current
+    if (!el) return
+    const pad = 8
+    setPos({
+      left: Math.max(pad, Math.min(menu.x, window.innerWidth - el.offsetWidth - pad)),
+      top: Math.max(pad, Math.min(menu.y, window.innerHeight - el.offsetHeight - pad)),
+    })
+    el.querySelector<HTMLButtonElement>('.context-item')?.focus({ preventScroll: true })
+  }, [menu])
 
   if (!menu) return null
 
@@ -36,9 +51,24 @@ export function ContextMenu() {
 
   return (
     <div
+      ref={menuRef}
       className="context-menu"
-      style={{ left: menu.x, top: menu.y }}
+      role="menu"
+      aria-label="Canvas actions"
+      style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+        const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('.context-item') ?? [])]
+        if (items.length === 0) return
+        e.preventDefault()
+        const current = items.indexOf(document.activeElement as HTMLButtonElement)
+        const next =
+          e.key === 'ArrowDown'
+            ? (current + 1) % items.length
+            : (current - 1 + items.length) % items.length
+        items[next]?.focus()
+      }}
     >
       <div className="context-title">
         {t.label}
@@ -49,6 +79,7 @@ export function ContextMenu() {
           <button
             type="button"
             className="context-item"
+            role="menuitem"
             onClick={() => placeJointFromMenu('revolute')}
           >
             Add revolute joint
@@ -56,6 +87,7 @@ export function ContextMenu() {
           <button
             type="button"
             className="context-item"
+            role="menuitem"
             onClick={() => placeJointFromMenu('prismatic')}
           >
             Add prismatic joint
@@ -65,7 +97,7 @@ export function ContextMenu() {
       {showLink && (
         <>
           {showJoints && <div className="context-sep" />}
-          <button type="button" className="context-item" onClick={addLinkFromMenu}>
+          <button type="button" className="context-item" role="menuitem" onClick={addLinkFromMenu}>
             Add link here
           </button>
         </>
@@ -73,7 +105,7 @@ export function ContextMenu() {
       {showEnd && (
         <>
           <div className="context-sep" />
-          <button type="button" className="context-item" onClick={placeEndFromMenu}>
+          <button type="button" className="context-item" role="menuitem" onClick={placeEndFromMenu}>
             Place end effector here
           </button>
         </>

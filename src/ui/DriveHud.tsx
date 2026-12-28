@@ -9,7 +9,6 @@ export function DriveHud() {
   const setQ = useAppStore((s) => s.setQ)
   const resetQ = useAppStore((s) => s.resetQ)
 
-
   return (
     <section className="hud drive-hud">
       <div className="panel-head">
@@ -35,6 +34,7 @@ export function DriveHud() {
               {isRevolute ? (
                 <div className="drive-field">
                   <NumInput
+                    ariaLabel={`Joint ${i + 1} angle`}
                     value={deg}
                     step={1}
                     min={-(REVOLUTE_LIMIT * 180) / Math.PI}
@@ -46,6 +46,7 @@ export function DriveHud() {
               ) : (
                 <div className="drive-field">
                   <NumInput
+                    ariaLabel={`Joint ${i + 1} displacement`}
                     value={value}
                     step={0.01}
                     min={-PRISMATIC_TRAVEL}
@@ -58,6 +59,7 @@ export function DriveHud() {
             {isRevolute ? (
               <input
                 type="range"
+                aria-label={`Joint ${i + 1} angle slider`}
                 min={-180}
                 max={180}
                 step={1}
@@ -67,6 +69,7 @@ export function DriveHud() {
             ) : (
               <input
                 type="range"
+                aria-label={`Joint ${i + 1} displacement slider`}
                 min={-PRISMATIC_TRAVEL}
                 max={PRISMATIC_TRAVEL}
                 step={0.01}

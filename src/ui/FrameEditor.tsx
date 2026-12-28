@@ -54,18 +54,10 @@ export function FrameEditor() {
         <div className="selection-id">
           <span className="badge frame"><FrameName label={status.label} /></span>
           <strong>
-            {isFrame0
-              ? 'DH base frame'
-              : status.jointId === null
-                ? 'Base frame'
-                : `Frame on ${jointLabel(status.index)}`}
+            {isFrame0 ? 'DH base frame' : `Frame on ${jointLabel(status.index)}`}
           </strong>
           <span className="muted">
-            {isFrame0
-              ? `local to ${jointLabel(1)} base`
-              : status.jointId === null
-                ? 'world'
-                : 'local to joint'}
+            {isFrame0 ? `local to ${jointLabel(1)}` : 'local to joint'}
           </span>
         </div>
         <span
@@ -128,7 +120,7 @@ export function FrameEditor() {
             Not checked yet · place the frames, then run DH check
           </span>
         ) : status.rules.length === 0 ? (
-          <span className="rule ok">✓ No DH constraint on the base frame</span>
+          <span className="rule ok">✓ No DH rules apply to F₀</span>
         ) : (
           status.rules.map((rule) => (
             <span key={rule.code} className={`rule ${rule.ok ? 'ok' : 'bad'}`}>

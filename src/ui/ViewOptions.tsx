@@ -10,8 +10,9 @@ export function ViewOptions() {
         <button
           className="view-icon-btn"
           type="button"
-          title="Isometric view (home)"
+          title="Isometric view (Home)"
           aria-label="Isometric view"
+          aria-keyshortcuts="Home"
           onClick={() => setView('iso')}
         >
           <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">

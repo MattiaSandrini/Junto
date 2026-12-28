@@ -12,44 +12,51 @@ export function StructureHud() {
   const removeEndEffector = useAppStore((s) => s.removeEndEffector)
   const selectEndEffector = useAppStore((s) => s.selectEndEffector)
 
+  const jointCount = project.joints.length
+  const linkCount = project.links.length
+
   return (
     <aside className="hud structure-hud">
       <section className="hud-group">
         <div className="panel-head">
           <h2>Joints</h2>
-          <span className="muted">{project.joints.length} joints</span>
+          <span className="muted">
+            {jointCount} {jointCount === 1 ? 'joint' : 'joints'}
+          </span>
         </div>
         <ul className="chain-list">
-          {project.joints.map((joint, index) => (
-            <li key={joint.id}>
-              <button
-                type="button"
-                className={`chain-row${
-                  selection?.kind === 'joint' && selection.id === joint.id ? ' selected' : ''
-                }`}
-                onClick={() => selectJoint(joint.id)}
-              >
-                <span className={`badge ${joint.type}`}>
-                  {joint.type === 'revolute' ? 'R' : 'P'}
-                </span>
-                <span className="chain-name">{jointLabel(index + 1)}</span>
-                <span className="muted">{joint.type}</span>
-                <span
-                  role="button"
-                  tabIndex={-1}
-                  className="remove"
-                  title="Remove joint"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    removeJoint(joint.id)
-                  }}
-                >
-                  ×
-                </span>
-              </button>
-            </li>
-          ))}
-          {project.joints.length === 0 && (
+          {project.joints.map((joint, index) => {
+            const label = jointLabel(index + 1)
+            const selected = selection?.kind === 'joint' && selection.id === joint.id
+            return (
+              <li key={joint.id}>
+                <div className="chain-item">
+                  <button
+                    type="button"
+                    className={`chain-row${selected ? ' selected' : ''}`}
+                    aria-current={selected || undefined}
+                    onClick={() => selectJoint(joint.id)}
+                  >
+                    <span className={`badge ${joint.type}`}>
+                      {joint.type === 'revolute' ? 'R' : 'P'}
+                    </span>
+                    <span className="chain-name">{label}</span>
+                    <span className="muted">{joint.type}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="remove"
+                    title="Remove joint"
+                    aria-label={`Remove joint ${label}`}
+                    onClick={() => removeJoint(joint.id)}
+                  >
+                    ×
+                  </button>
+                </div>
+              </li>
+            )
+          })}
+          {jointCount === 0 && (
             <li className="empty">Right-click the base plate to add a joint.</li>
           )}
         </ul>
@@ -60,46 +67,46 @@ export function StructureHud() {
       <section className="hud-group">
         <div className="panel-head">
           <h2>Links</h2>
-          <span className="muted">{project.links.length} links</span>
+          <span className="muted">
+            {linkCount} {linkCount === 1 ? 'link' : 'links'}
+          </span>
         </div>
         <ul className="chain-list">
           {project.links.map((link, i) => {
             const { from, to } = linkEndpoints(project, link)
+            const label = linkLabel(i + 1)
+            const selected = selection?.kind === 'link' && selection.id === link.id
             return (
               <li key={link.id}>
-                <button
-                  type="button"
-                  className={`chain-row${
-                    selection?.kind === 'link' && selection.id === link.id
-                      ? ' selected link-sel'
-                      : ''
-                  }`}
-                  onClick={() => selectLink(link.id)}
-                >
-                  <span className="badge link">L</span>
-                  <span className="chain-name">{linkLabel(i + 1)}</span>
-                  <span className="muted link-detail">
-                    <span>
-                      from {from} to {to}
+                <div className="chain-item">
+                  <button
+                    type="button"
+                    className={`chain-row${selected ? ' selected link-sel' : ''}`}
+                    aria-current={selected || undefined}
+                    onClick={() => selectLink(link.id)}
+                  >
+                    <span className="badge link">L</span>
+                    <span className="chain-name">{label}</span>
+                    <span className="muted link-detail">
+                      <span>
+                        from {from} to {to}
+                      </span>
                     </span>
-                  </span>
-                  <span
-                    role="button"
-                    tabIndex={-1}
+                  </button>
+                  <button
+                    type="button"
                     className="remove"
                     title="Remove link"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      removeLink(link.id)
-                    }}
+                    aria-label={`Remove link ${label}`}
+                    onClick={() => removeLink(link.id)}
                   >
                     ×
-                  </span>
-                </button>
+                  </button>
+                </div>
               </li>
             )
           })}
-          {project.links.length === 0 && (
+          {linkCount === 0 && (
             <li className="empty">Right-click an object to add a link.</li>
           )}
         </ul>
@@ -116,27 +123,27 @@ export function StructureHud() {
             </div>
             <ul className="chain-list">
               <li>
-                <button
-                  type="button"
-                  className={`chain-row${selection?.kind === 'ee' ? ' selected' : ''}`}
-                  onClick={selectEndEffector}
-                >
-                  <span className="badge ee">E</span>
-                  <span className="chain-name">EE</span>
-                  <span className="muted">end effector</span>
-                  <span
-                    role="button"
-                    tabIndex={-1}
+                <div className="chain-item">
+                  <button
+                    type="button"
+                    className={`chain-row${selection?.kind === 'ee' ? ' selected' : ''}`}
+                    aria-current={selection?.kind === 'ee' || undefined}
+                    onClick={selectEndEffector}
+                  >
+                    <span className="badge ee">E</span>
+                    <span className="chain-name">EE</span>
+                    <span className="muted">end effector</span>
+                  </button>
+                  <button
+                    type="button"
                     className="remove"
                     title="Remove end effector"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      removeEndEffector()
-                    }}
+                    aria-label="Remove end effector"
+                    onClick={removeEndEffector}
                   >
                     ×
-                  </span>
-                </button>
+                  </button>
+                </div>
               </li>
             </ul>
           </section>
