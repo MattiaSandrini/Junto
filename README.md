@@ -1,4 +1,4 @@
-# Junto
+<h1><img src="docs/logo.svg" width="44" height="44" alt="Junto logo"> Junto</h1>
 
 **A hands-on 3D lab for learning the Denavit–Hartenberg convention.**
 
