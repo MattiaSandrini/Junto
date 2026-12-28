@@ -24,8 +24,6 @@ export function TopBar() {
   const resetWorkspace = useAppStore((s) => s.resetWorkspace)
   const activeTab = useAppStore((s) => s.activeTab)
   const setActiveTab = useAppStore((s) => s.setActiveTab)
-  const layout = useAppStore((s) => s.layout)
-  const setLayout = useAppStore((s) => s.setLayout)
   const fileRef = useRef<HTMLInputElement>(null)
   const [projectMenu, setProjectMenu] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -150,34 +148,6 @@ export function TopBar() {
                 onClick={() => fileRef.current?.click()}
               >
                 Import JSON
-              </button>
-              <div className="menu-sep" />
-              <span className="menu-label">Workspace layout</span>
-              <button
-                type="button"
-                className="menu-item"
-                role="menuitemradio"
-                aria-checked={layout === 'chain'}
-                onClick={() => {
-                  setLayout('chain')
-                  setProjectMenu(false)
-                }}
-              >
-                Chain layout
-                <span className="menu-check">{layout === 'chain' ? '✓' : ''}</span>
-              </button>
-              <button
-                type="button"
-                className="menu-item"
-                role="menuitemradio"
-                aria-checked={layout === 'canvas'}
-                onClick={() => {
-                  setLayout('canvas')
-                  setProjectMenu(false)
-                }}
-              >
-                Canvas layout
-                <span className="menu-check">{layout === 'canvas' ? '✓' : ''}</span>
               </button>
               <div className="menu-sep" />
               <button

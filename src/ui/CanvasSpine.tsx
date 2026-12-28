@@ -139,7 +139,6 @@ export function CanvasSpine() {
                     ? `${fmt(angle, 0)}°`
                     : `${fmt(value, 2)} m`}
                 </em>
-                <small>{joint.type === 'revolute' ? 'revolute' : 'prismatic'}</small>
               </span>
             </button>
             {linksAfter(joint.id).map(({ link, index }) => linkNode(link, index))}
@@ -167,7 +166,6 @@ export function CanvasSpine() {
           <span className="spmeta">
             <b>Tool</b>
             <em>F_e</em>
-            <small>end effector</small>
           </span>
         </button>
       )}

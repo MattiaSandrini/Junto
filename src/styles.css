@@ -2880,8 +2880,8 @@ input[type='range'] {
 
 .canvas-tray .field > span {
   font-family: var(--font-mono);
-  font-size: 7.5px;
-  color: rgba(255, 255, 255, 0.58);
+  font-size: 8px;
+  color: rgba(255, 255, 255, 0.68);
 }
 
 .canvas-tray .field .axis-tag {
@@ -2890,14 +2890,14 @@ input[type='range'] {
 }
 
 .canvas-tray .field .num {
-  width: 42px;
+  width: 46px;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   text-align: left;
   letter-spacing: -0.02em;
@@ -3012,12 +3012,14 @@ input[type='range'] {
 
 .canvas-sheet .dh-empty {
   padding: 6px 0;
-  gap: 10px;
+  gap: 16px;
+  justify-content: center;
 }
 
 .canvas-sheet .dh-empty p {
-  font-size: 10px;
-  line-height: 1.35;
+  max-width: 420px;
+  font-size: 10.5px;
+  line-height: 1.4;
 }
 
 .canvas-sheet .primary-btn {

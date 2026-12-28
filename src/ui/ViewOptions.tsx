@@ -34,7 +34,6 @@ export function ViewOptions() {
           <span>Snapshot</span>
         </button>
       </div>
-      <span className="view-cube-slot" aria-hidden="true" />
     </div>
   )
 }

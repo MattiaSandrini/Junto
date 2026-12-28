@@ -27,13 +27,12 @@ import { DEFAULT_LINK_LENGTH } from './domain/attach'
 import { normalize } from './domain/math'
 import { clampJointValue } from './domain/limits'
 import { loadStored, scheduleStoredSave } from './storePersistence'
-import type { ActiveTab, ContextMenuState, LayoutMode, Selection, ViewName } from './storeTypes'
+import type { ActiveTab, ContextMenuState, Selection, ViewName } from './storeTypes'
 
-export type { ActiveTab, ContextMenuState, LayoutMode, MenuTarget, Selection, ViewName } from './storeTypes'
+export type { ActiveTab, ContextMenuState, MenuTarget, Selection, ViewName } from './storeTypes'
 
 interface AppState {
   project: Project
-  layout: LayoutMode
   q: Record<string, number>
   activeTab: ActiveTab
   /** True only after the user runs DH check; editing frames resets it. */
@@ -49,7 +48,6 @@ interface AppState {
   viewRequest: { view: ViewName; nonce: number } | null
   snapshotNonce: number
   setActiveTab: (tab: ActiveTab) => void
-  setLayout: (layout: LayoutMode) => void
   checkFrames: () => void
   toggleFrameRings: () => void
   setNumericLengths: (show: boolean) => void
@@ -81,17 +79,6 @@ interface AppState {
   setProject: (project: Project) => void
   setView: (view: ViewName) => void
   requestSnapshot: () => void
-}
-
-const LAYOUT_KEY = 'junto.layout.v1'
-const storedLayout = (): LayoutMode => {
-  try {
-    const value = localStorage.getItem(LAYOUT_KEY)
-    if (value === 'chain' || value === 'canvas') return value
-  } catch {
-    // ignore storage failures
-  }
-  return 'canvas'
 }
 
 const initial = loadStored() ?? (() => {
@@ -139,7 +126,6 @@ const selectionAfterJointRemoval = (project: Project, selection: Selection | nul
 export const useAppStore = create<AppState>((set) => ({
   project: initial.project,
   q: initial.q,
-  layout: storedLayout(),
   activeTab: 'builder',
   framesChecked: false,
   showFrameRings: true,
@@ -149,15 +135,6 @@ export const useAppStore = create<AppState>((set) => ({
   contextMenu: null,
   viewRequest: null,
   snapshotNonce: 0,
-
-  setLayout: (layout) => {
-    try {
-      localStorage.setItem(LAYOUT_KEY, layout)
-    } catch {
-      // ignore storage failures
-    }
-    set({ layout, contextMenu: null })
-  },
 
   setActiveTab: (tab) =>
     set((state) => ({

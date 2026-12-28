@@ -79,8 +79,7 @@ export function CameraRig() {
     const { center, radius } = modelBounds(state.project, state.q)
     const target = new Vector3(center[0], center[2], -center[1])
     const aspect = Math.max(0.2, s.width / Math.max(1, s.height))
-    const layoutFactor =
-      state.layout === 'canvas' ? (state.activeTab === 'frames' ? 1.38 : 1.15) : 1
+    const layoutFactor = state.activeTab === 'frames' ? 1.38 : 1.15
     const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect) * layoutFactor
     const { phi, theta } = VIEW_ANGLES.iso
     const offset = new Vector3(
@@ -113,13 +112,7 @@ export function CameraRig() {
     const { center, radius } = modelBounds(project, q)
     const target = new Vector3(center[0], center[2], -center[1])
     const aspect = Math.max(0.2, size.width / Math.max(1, size.height))
-    const layoutState = useAppStore.getState()
-    const layoutFactor =
-      layoutState.layout === 'canvas'
-        ? layoutState.activeTab === 'frames'
-          ? 1.38
-          : 1.15
-        : 1
+    const layoutFactor = useAppStore.getState().activeTab === 'frames' ? 1.38 : 1.15
     const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect) * layoutFactor
     const { phi, theta } = VIEW_ANGLES[viewRequest.view]
     const offset = new Vector3(
