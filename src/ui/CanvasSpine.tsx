@@ -1,43 +1,86 @@
 import { useAppStore } from '../store'
 import { PRISMATIC_TRAVEL } from '../domain/attach'
 import type { Joint, Link } from '../domain/sketch'
-import { jointLabel, linkLabel, subscript } from '../domain/labels'
+import { linkLabel } from '../domain/labels'
 import { fmt } from './format'
 
 const DEG = 180 / Math.PI
 
 function dialPoint(angleDeg: number, radius: number): [number, number] {
   const a = (angleDeg * Math.PI) / 180
-  return [24 + Math.sin(a) * radius, 24 - Math.cos(a) * radius]
+  return [50 + Math.sin(a) * radius, 50 - Math.cos(a) * radius]
 }
 
 function MiniDial({ joint, value, index }: { joint: Joint; value: number; index: number }) {
-  if (joint.type === 'revolute') {
-    const deg = Math.max(-180, Math.min(180, value * DEG))
-    const [hx, hy] = dialPoint(deg, 13)
-    return (
-      <svg viewBox="0 0 48 48" className="mini-dial" aria-hidden="true">
-        <circle cx="24" cy="24" r="21" />
-        <circle cx="24" cy="24" r="15.5" className="mini-inner" />
-        <line x1="24" y1="24" x2={hx} y2={hy} className="mini-hand" />
-        <circle cx={hx} cy={hy} r="2.8" className="mini-handle" />
-        <text x="24" y="27" textAnchor="middle" className="mini-label">
-          {`J${subscript(index)}`}
-        </text>
-      </svg>
-    )
-  }
+  const isRevolute = joint.type === 'revolute'
+  const angle = isRevolute
+    ? Math.max(-180, Math.min(180, value * DEG))
+    : Math.max(-1, Math.min(1, value / PRISMATIC_TRAVEL)) * 120
+  const [ex, ey] = dialPoint(angle, 42)
+  const [nx, ny] = dialPoint(angle, 28.5)
+  const showArc = Math.abs(angle) > 0.6
+  const arc = showArc
+    ? `M 50 8 A 42 42 0 0 ${angle >= 0 ? 1 : 0} ${ex.toFixed(2)} ${ey.toFixed(2)}`
+    : ''
 
-  const fraction = Math.max(-1, Math.min(1, value / PRISMATIC_TRAVEL))
-  const by = 24 - fraction * 10
   return (
-    <svg viewBox="0 0 48 48" className="mini-dial" aria-hidden="true">
-      <circle cx="24" cy="24" r="21" />
-      <circle cx="24" cy="24" r="15.5" className="mini-inner" />
-      <line x1="17" y1="10" x2="17" y2="38" className="mini-rail" />
-      <rect x="13.5" y={by - 4} width="7" height="8" rx="2" className="mini-handle" />
-      <text x="27" y="27" textAnchor="middle" className="mini-label">
-        {`J${subscript(index)}`}
+    <svg viewBox="0 0 100 100" className="mini-dial" aria-hidden="true">
+      <circle cx="50" cy="50" r="47" fill="var(--surface)" stroke="var(--ink)" strokeWidth="2" />
+      <circle
+        cx="50"
+        cy="50"
+        r="42"
+        fill="none"
+        stroke="var(--ink)"
+        strokeWidth="1.5"
+        strokeDasharray="1.6 6"
+        opacity=".35"
+      />
+      <circle
+        cx="50"
+        cy="50"
+        r="34"
+        fill="var(--surface)"
+        stroke="var(--ink)"
+        strokeWidth="1.5"
+        opacity=".85"
+      />
+      {arc && (
+        <path d={arc} fill="none" stroke="var(--joint)" strokeWidth="8" strokeLinecap="round" />
+      )}
+      {showArc && (
+        <line
+          x1="50"
+          y1="50"
+          x2={nx}
+          y2={ny}
+          stroke="var(--ink)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      )}
+      <circle cx="50" cy="50" r="4" fill="var(--ink)" />
+      <text
+        x="50"
+        y="44"
+        textAnchor="middle"
+        fontSize="17"
+        fontWeight="800"
+        fill="var(--ink)"
+        style={{ fontFamily: 'var(--font-sans)' }}
+      >
+        {`J${index}`}
+      </text>
+      <text
+        x="50"
+        y="61"
+        textAnchor="middle"
+        fontSize="10"
+        fontWeight="700"
+        fill="var(--ink)"
+        style={{ fontFamily: 'var(--font-sans)' }}
+      >
+        {isRevolute ? 'R' : 'P'}
       </text>
     </svg>
   )
@@ -76,7 +119,6 @@ export function CanvasSpine() {
   const selectJoint = useAppStore((s) => s.selectJoint)
   const selectLink = useAppStore((s) => s.selectLink)
   const selectEndEffector = useAppStore((s) => s.selectEndEffector)
-  const appendJoint = useAppStore((s) => s.appendJoint)
 
   const jointIndex = new Map(project.joints.map((j, i) => [j.id, i]))
   const baseLinks = project.links
@@ -128,12 +170,12 @@ export function CanvasSpine() {
               type="button"
               className={`spj${selected ? ' selected' : ''}`}
               aria-pressed={selected}
-              aria-label={`Select joint ${jointLabel(i + 1)}`}
+              aria-label={`Select joint J${i + 1}`}
               onClick={() => selectJoint(joint.id)}
             >
               <MiniDial joint={joint} value={value} index={i + 1} />
               <span className="spmeta">
-                <b>{jointLabel(i + 1)}</b>
+                <b>{`J${i + 1}`}</b>
                 <em>
                   {joint.type === 'revolute'
                     ? `${fmt(angle, 0)}°`
@@ -157,10 +199,12 @@ export function CanvasSpine() {
           onClick={selectEndEffector}
         >
           <span className="mini-tool" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 5v8l4 3h6l4-3V5" />
-              <path d="M16 16v11" />
-              <path d="M11 27h10" />
+            <svg viewBox="0 0 42 42">
+              <g fill="currentColor">
+                <rect x="7" y="6" width="10" height="30" rx="3" />
+                <rect x="16" y="8" width="19" height="8" rx="3" />
+                <rect x="16" y="26" width="19" height="8" rx="3" />
+              </g>
             </svg>
           </span>
           <span className="spmeta">
@@ -169,15 +213,6 @@ export function CanvasSpine() {
           </span>
         </button>
       )}
-
-      <button
-        type="button"
-        className="spadd"
-        onClick={() => appendJoint('revolute')}
-        title="Append a revolute joint at the end of the chain"
-      >
-        + Add joint
-      </button>
     </aside>
   )
 }
