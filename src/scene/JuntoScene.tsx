@@ -79,8 +79,8 @@ function JointVisual({
   return (
     <group position={pose.position} quaternion={pose.quaternion}>
       <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.018, 0.018, 0.7, 12]} />
-        <meshStandardMaterial color="#3b4250" roughness={0.5} />
+        <cylinderGeometry args={[0.024, 0.024, 0.7, 12]} />
+        <meshStandardMaterial color="#6b7588" roughness={0.45} />
       </mesh>
       <group position={[0, 0, q]}>
         <mesh onClick={handleClick}>

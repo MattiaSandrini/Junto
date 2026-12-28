@@ -82,7 +82,7 @@ export function createPreset(name: PresetName): Project {
           mk('scara-j2', 'revolute', [0.55, 0, 0], [0, 0, 1]),
           mk('scara-j3', 'prismatic', [0.45, 0, 0], [0, 0, 1]),
         ],
-        tool: { offset: [0, 0, -0.25] },
+        tool: { offset: [0, 0, -0.15] },
       }
   }
 }

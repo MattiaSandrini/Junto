@@ -380,13 +380,13 @@ export default function App() {
           <Inspector />
         </aside>
         <main className="viewport">
-          <Canvas camera={{ position: [1.85, 1.55, 2.4], fov: 42 }}>
+          <Canvas camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}>
             <color attach="background" args={['#101216']} />
             <ambientLight intensity={0.55} />
             <directionalLight position={[4, 7, 3]} intensity={1.5} />
             <directionalLight position={[-3, 2, -4]} intensity={0.45} />
             <JuntoScene />
-            <OrbitControls makeDefault target={[0, 0.3, 0]} />
+            <OrbitControls makeDefault target={[0, 0.28, 0]} />
           </Canvas>
         </main>
         <aside className="rightbar">
