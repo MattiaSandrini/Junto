@@ -2,7 +2,7 @@ import { Vector3, type Group } from 'three'
 import type { SurfaceAttachment } from '../domain/attach'
 import type { Vec3 } from '../domain/math'
 
-export const HIGHLIGHT = '#ffd166'
+export const HIGHLIGHT = '#2547e8'
 
 export type MenuOpener = (x: number, y: number, hit: SurfaceAttachment, surface: string) => void
 

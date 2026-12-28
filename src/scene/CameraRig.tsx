@@ -56,6 +56,7 @@ export function CameraRig() {
   const size = useThree((s) => s.size)
   const rawControls = useThree((s) => s.controls)
   const controls = rawControls as unknown as ControlsLike | null
+  const invalidate = useThree((s) => s.invalidate)
   const lastNonce = useRef(0)
   const initialFit = useRef(false)
   const anim = useRef<{
@@ -65,6 +66,45 @@ export function CameraRig() {
     toTarget: Vector3
     start: number
   } | null>(null)
+  const sizeRef = useRef(size)
+  sizeRef.current = size
+  const mountedAt = useRef(performance.now())
+  const userStarted = useRef(false)
+
+  const fitIso = () => {
+    const c = rawControls as unknown as ControlsLike | null
+    const s = sizeRef.current
+    if (!c || s.width < 2 || s.height < 2) return
+    const state = useAppStore.getState()
+    const { center, radius } = modelBounds(state.project, state.q)
+    const target = new Vector3(center[0], center[2], -center[1])
+    const aspect = Math.max(0.2, s.width / Math.max(1, s.height))
+    const layoutFactor =
+      state.layout === 'canvas' ? (state.activeTab === 'frames' ? 1.38 : 1.15) : 1
+    const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect) * layoutFactor
+    const { phi, theta } = VIEW_ANGLES.iso
+    const offset = new Vector3(
+      Math.sin(phi) * Math.sin(theta),
+      Math.cos(phi),
+      Math.sin(phi) * Math.cos(theta),
+    ).multiplyScalar(dist)
+    camera.position.copy(target).add(offset)
+    c.target.copy(target)
+    c.update()
+    invalidate()
+  }
+
+  useEffect(() => {
+    const c = rawControls as unknown as
+      | { addEventListener?: (type: string, fn: () => void) => void; removeEventListener?: (type: string, fn: () => void) => void }
+      | null
+    if (!c?.addEventListener) return
+    const onStart = () => {
+      userStarted.current = true
+    }
+    c.addEventListener('start', onStart)
+    return () => c.removeEventListener?.('start', onStart)
+  }, [rawControls])
 
   useEffect(() => {
     if (!viewRequest || !controls) return
@@ -73,7 +113,14 @@ export function CameraRig() {
     const { center, radius } = modelBounds(project, q)
     const target = new Vector3(center[0], center[2], -center[1])
     const aspect = Math.max(0.2, size.width / Math.max(1, size.height))
-    const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect)
+    const layoutState = useAppStore.getState()
+    const layoutFactor =
+      layoutState.layout === 'canvas'
+        ? layoutState.activeTab === 'frames'
+          ? 1.38
+          : 1.15
+        : 1
+    const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect) * layoutFactor
     const { phi, theta } = VIEW_ANGLES[viewRequest.view]
     const offset = new Vector3(
       Math.sin(phi) * Math.sin(theta),
@@ -95,22 +142,22 @@ export function CameraRig() {
       if (initialFit.current) return
       if (size.width < 2 || size.height < 2) return
       initialFit.current = true
-      const { center, radius } = modelBounds(project, q)
-      const target = new Vector3(center[0], center[2], -center[1])
-      const aspect = Math.max(0.2, size.width / Math.max(1, size.height))
-      const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect)
-      const { phi, theta } = VIEW_ANGLES.iso
-      const offset = new Vector3(
-        Math.sin(phi) * Math.sin(theta),
-        Math.cos(phi),
-        Math.sin(phi) * Math.cos(theta),
-      ).multiplyScalar(dist)
-      camera.position.copy(target).add(offset)
-      controls.target.copy(target)
-      controls.update()
+      fitIso()
     })
     return () => cancelAnimationFrame(frame)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controls, project, q, camera, size])
+
+  // Mobile layouts can mount the Canvas before the stage reaches its final
+  // height. Re-fit on the first settled size changes unless the user has
+  // already started orbiting.
+  useEffect(() => {
+    if (!initialFit.current) return
+    if (userStarted.current) return
+    if (performance.now() - mountedAt.current > 2500) return
+    fitIso()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size, controls])
 
   useFrame(() => {
     const a = anim.current
@@ -121,6 +168,7 @@ export function CameraRig() {
     controls.target.lerpVectors(a.fromTarget, a.toTarget, k)
     controls.update()
     if (t >= 1) anim.current = null
+    invalidate()
   })
 
   return null

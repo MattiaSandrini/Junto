@@ -52,18 +52,18 @@ export function FrameVisual({
   )
 
   const dotColor = reference
-    ? '#d96bff'
+    ? '#8647e8'
     : pressed
-      ? '#ffffff'
+      ? '#141814'
       : selected
-        ? '#f59e0b'
+        ? '#2547e8'
         : hover
-          ? '#e2e8f0'
+          ? '#0f172a'
           : !checked
-            ? '#94a3b8'
+            ? '#6b7a70'
             : invalid
-              ? '#fca5a5'
-              : '#22c55e'
+              ? '#b8372e'
+              : '#1f7a4d'
   const dotRadius = pressed ? 0.046 : selected ? 0.036 : hover ? 0.031 : 0.025
 
   return (

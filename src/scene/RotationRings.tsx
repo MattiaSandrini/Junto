@@ -22,9 +22,9 @@ const RING_AXES: {
   rotation: [number, number, number]
   vec: Vec3
 }[] = [
-  { name: 'x', color: '#e5484d', rotation: [0, Math.PI / 2, 0], vec: [1, 0, 0] },
-  { name: 'y', color: '#46a758', rotation: [-Math.PI / 2, 0, 0], vec: [0, 1, 0] },
-  { name: 'z', color: '#3e8bed', rotation: [0, 0, 0], vec: [0, 0, 1] },
+  { name: 'x', color: '#c9302c', rotation: [0, Math.PI / 2, 0], vec: [1, 0, 0] },
+  { name: 'y', color: '#1b7247', rotation: [-Math.PI / 2, 0, 0], vec: [0, 1, 0] },
+  { name: 'z', color: '#1d4ed8', rotation: [0, 0, 0], vec: [0, 0, 1] },
 ]
 
 export function ringVector(axis: RingAxis): Vec3 {

@@ -57,7 +57,7 @@ export function Gripper({
           >
             <boxGeometry args={part.size} />
             <meshStandardMaterial
-              color={neutral ? '#a3adbd' : selected ? '#f3c8ff' : '#d96bff'}
+              color={neutral ? '#8b9a90' : selected ? '#f3c8ff' : '#d96bff'}
               emissive={neutral ? '#000000' : '#d96bff'}
               emissiveIntensity={neutral ? 0 : selected ? 0.55 : 0.3}
               roughness={neutral ? 0.65 : 0.35}

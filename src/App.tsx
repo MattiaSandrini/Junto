@@ -6,8 +6,7 @@ import { JuntoScene } from './scene/JuntoScene'
 import { CameraRig, SnapshotBridge } from './scene/CameraRig'
 import { ViewCube } from './scene/ViewCube'
 import { TopBar } from './ui/TopBar'
-import { DriveHud } from './ui/DriveHud'
-import { StructureHud } from './ui/StructureHud'
+import { ChainDeck } from './ui/ChainDeck'
 import { Inspector } from './ui/Inspector'
 import { ContextMenu } from './ui/ContextMenu'
 import { ViewOptions } from './ui/ViewOptions'
@@ -15,6 +14,9 @@ import { FramesHud } from './ui/FramesHud'
 import { DhPanel } from './ui/DhPanel'
 import { FrameEditor } from './ui/FrameEditor'
 import { AxisLegend } from './ui/AxisLegend'
+import { CanvasSpine } from './ui/CanvasSpine'
+import { CanvasTray } from './ui/CanvasTray'
+import { CanvasFrameSpine, CanvasFrameEditor } from './ui/CanvasFrames'
 
 function isTypingTarget(el: HTMLElement | null): boolean {
   if (!el) return false
@@ -52,111 +54,120 @@ function useKeyboardShortcuts() {
   }, [])
 }
 
-function QuickActions() {
-  return (
-    <section className="rail-section quick-actions">
-      <div className="panel-head">
-        <h2>Shortcuts</h2>
-      </div>
-      <div className="shortcut-row">
-        <span>Remove selected</span>
-        <span className="kbd">Del</span>
-      </div>
-      <div className="shortcut-row">
-        <span>Reset view</span>
-        <span className="kbd">Home</span>
-      </div>
-      <div className="shortcut-row">
-        <span>Add on surface</span>
-        <span className="kbd">Right-click</span>
-      </div>
-    </section>
-  )
-}
-
 export default function App() {
   useKeyboardShortcuts()
   const activeTab = useAppStore((s) => s.activeTab)
+  const layout = useAppStore((s) => s.layout)
+  const isCanvas = layout === 'canvas'
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      useAppStore.getState().setView('iso')
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [layout])
+
+  useEffect(() => {
+    if (!isCanvas) return
+    const timer = window.setTimeout(() => {
+      useAppStore.getState().setView('iso')
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [activeTab, isCanvas])
 
   return (
-    <div className="app">
+    <div className={`app ${isCanvas ? 'app-canvas' : 'app-chain'} app-${activeTab}`}>
       <TopBar />
-      <div className={`workspace workspace-${activeTab}`}>
-        <aside
-          className="rail rail-left"
-          aria-label={activeTab === 'builder' ? 'Model and drive' : 'Frames'}
-        >
-          {activeTab === 'builder' ? (
-            <>
-              <StructureHud />
-              <div className="rail-divider" />
-              <DriveHud />
-            </>
-          ) : (
-            <>
-              <FramesHud />
-              <div className="rail-foot">Click a frame to edit. The eye toggles visibility.</div>
-            </>
-          )}
-        </aside>
 
-        <main
-          id="workspace-view"
-          className="viewport"
-          role="tabpanel"
-          aria-labelledby={activeTab === 'builder' ? 'tab-builder' : 'tab-frames'}
+      <main
+        id="workspace-view"
+        className="viewport"
+        role="tabpanel"
+        aria-labelledby={activeTab === 'builder' ? 'tab-builder' : 'tab-frames'}
+      >
+        <Canvas
+          style={{ position: 'absolute', inset: 0 }}
+          gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true }}
+          camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}
+          onCreated={({ gl }) => {
+            gl.domElement.addEventListener('contextmenu', (e) => e.preventDefault())
+          }}
+          onPointerMissed={() => {
+            const s = useAppStore.getState()
+            if (s.activeTab === 'frames') s.selectFrame(null)
+            else s.selectJoint(null)
+          }}
         >
-          <Canvas
-            gl={{ preserveDrawingBuffer: true, antialias: true }}
-            camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}
-            onCreated={({ gl }) => {
-              gl.domElement.addEventListener('contextmenu', (e) => e.preventDefault())
-            }}
-            onPointerMissed={() => {
-              const s = useAppStore.getState()
-              if (s.activeTab === 'frames') s.selectFrame(null)
-              else s.selectJoint(null)
-            }}
-          >
-            <color attach="background" args={['#10232B']} />
-            <ambientLight intensity={0.62} />
-            <directionalLight position={[4, 7, 3]} intensity={1.65} />
-            <directionalLight position={[-3, 2, -4]} intensity={0.45} />
-            <JuntoScene />
-            <CameraRig />
-            <SnapshotBridge />
-            <ViewCube />
-            <OrbitControls makeDefault enableDamping={false} target={[0, 0.28, 0]} />
-          </Canvas>
-          <ViewOptions />
-          {activeTab === 'builder' ? (
-            <div className="canvas-hint">Right-click a face to add the next joint or link</div>
-          ) : (
-            <>
-              <AxisLegend />
-              <div className="canvas-hint">Select a frame, then drag the rings to rotate it</div>
-            </>
-          )}
-          <ContextMenu />
-        </main>
-
-        <aside
-          className="rail rail-right"
-          aria-label={activeTab === 'builder' ? 'Inspector' : 'DH table and frame editor'}
-        >
-          {activeTab === 'builder' ? (
-            <>
-              <Inspector />
-              <QuickActions />
-            </>
-          ) : (
-            <>
+          <ambientLight intensity={0.9} />
+          <directionalLight position={[4, 7, 5]} intensity={1.9} />
+          <directionalLight position={[-3, 2, -4]} intensity={0.55} />
+          <JuntoScene />
+          <CameraRig />
+          <SnapshotBridge />
+          <ViewCube />
+          <OrbitControls makeDefault enableDamping={false} target={[0, 0.28, 0]} />
+        </Canvas>
+        <ViewOptions />
+        {isCanvas && activeTab === 'builder' && (
+          <>
+            <CanvasSpine />
+            <CanvasTray />
+          </>
+        )}
+        {isCanvas && activeTab === 'frames' && (
+          <div className="canvas-sheet">
+            <div className="sheet-table">
               <DhPanel />
-              <FrameEditor />
-            </>
-          )}
-        </aside>
-      </div>
+            </div>
+            <div className="sheet-edit">
+              <CanvasFrameEditor />
+            </div>
+          </div>
+        )}
+        {isCanvas && activeTab === 'frames' && <CanvasFrameSpine />}
+        {activeTab === 'builder' ? (
+          <div className="canvas-hint">
+            <span>
+              <b>Drag</b> to orbit
+            </span>
+            <i className="hint-slash" />
+            <span>
+              <b>Right-click</b> a face to attach
+            </span>
+          </div>
+        ) : (
+          <>
+            <AxisLegend />
+            {!isCanvas && (
+              <div className="canvas-hint">
+                Select a frame, then drag the rings to rotate it
+              </div>
+            )}
+          </>
+        )}
+        <ContextMenu />
+      </main>
+
+      {!isCanvas && activeTab === 'builder' && (
+        <section className="deck deck-builder">
+          <ChainDeck />
+          <aside className="inspector-slot" aria-label="Inspector">
+            <Inspector />
+          </aside>
+        </section>
+      )}
+      {!isCanvas && activeTab === 'frames' && (
+        <section className="deck deck-frames">
+          <DhPanel />
+          <aside
+            className="inspector-slot frames-inspector"
+            aria-label="Frames and frame editor"
+          >
+            <FramesHud />
+            <FrameEditor />
+          </aside>
+        </section>
+      )}
     </div>
   )
 }

@@ -78,8 +78,8 @@ export function LinkVisual({
 
   const litSide = activeSurface === 'side' || hover === 'side'
   const litEnd = activeSurface === 'end' || hover === 'end'
-  const baseColor = neutral ? '#a3adbd' : selected ? '#ffd166' : '#98a2b3'
-  const colorFor = (lit: boolean) => (neutral ? '#a3adbd' : lit ? HIGHLIGHT : baseColor)
+  const baseColor = neutral ? '#8c9c91' : selected ? '#2547e8' : '#22302a'
+  const colorFor = (lit: boolean) => (neutral ? '#8c9c91' : lit ? HIGHLIGHT : baseColor)
   const glow = (lit: boolean) => (neutral ? 0 : lit ? 0.6 : selected ? 0.35 : 0)
 
   return (
@@ -98,7 +98,7 @@ export function LinkVisual({
         <cylinderGeometry args={[LINK_RADIUS, LINK_RADIUS, len, 20, 1, true]} />
         <meshStandardMaterial
           color={colorFor(litSide)}
-          emissive={neutral ? '#000000' : litSide ? HIGHLIGHT : '#ffd166'}
+          emissive={neutral ? '#000000' : litSide ? HIGHLIGHT : '#2547e8'}
           emissiveIntensity={glow(litSide)}
           roughness={neutral ? 0.65 : 0.45}
           metalness={neutral ? 0.05 : 0.15}
@@ -122,7 +122,7 @@ export function LinkVisual({
         <circleGeometry args={[LINK_RADIUS, 20]} />
         <meshStandardMaterial
           color={colorFor(litEnd)}
-          emissive={neutral ? '#000000' : litEnd ? HIGHLIGHT : '#ffd166'}
+          emissive={neutral ? '#000000' : litEnd ? HIGHLIGHT : '#2547e8'}
           emissiveIntensity={glow(litEnd)}
           roughness={neutral ? 0.65 : 0.45}
           metalness={neutral ? 0.05 : 0.15}
@@ -137,7 +137,7 @@ export function LinkVisual({
         <circleGeometry args={[LINK_RADIUS, 20]} />
         <meshStandardMaterial
           color={baseColor}
-          emissive={neutral ? '#000000' : '#ffd166'}
+          emissive={neutral ? '#000000' : '#2547e8'}
           emissiveIntensity={neutral ? 0 : selected ? 0.35 : 0}
           roughness={neutral ? 0.65 : 0.45}
           metalness={neutral ? 0.05 : 0.15}

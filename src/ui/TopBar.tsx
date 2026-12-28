@@ -4,6 +4,19 @@ import { PRESET_NAMES, type PresetName } from '../domain/sketch'
 import { parseProject } from '../domain/projectParser'
 import { ResetConfirm } from './ResetConfirm'
 
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="11" cy="16" r="8.5" fill="#ff5a1f" />
+      <circle cx="21" cy="16" r="8.5" fill="#d9f24b" />
+      <path d="M11 16h10" stroke="#141814" strokeWidth="3.2" />
+      <circle cx="11" cy="16" r="2.4" fill="#141814" />
+      <circle cx="21" cy="16" r="2.4" fill="#141814" />
+      <circle cx="16" cy="16" r="2.6" fill="#141814" />
+    </svg>
+  )
+}
+
 export function TopBar() {
   const project = useAppStore((s) => s.project)
   const loadPreset = useAppStore((s) => s.loadPreset)
@@ -11,6 +24,8 @@ export function TopBar() {
   const resetWorkspace = useAppStore((s) => s.resetWorkspace)
   const activeTab = useAppStore((s) => s.activeTab)
   const setActiveTab = useAppStore((s) => s.setActiveTab)
+  const layout = useAppStore((s) => s.layout)
+  const setLayout = useAppStore((s) => s.setLayout)
   const fileRef = useRef<HTMLInputElement>(null)
   const [projectMenu, setProjectMenu] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -63,7 +78,8 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="brand-name">Junto</span>
+        <BrandMark />
+        <span className="brand-name">junto</span>
       </div>
 
       <nav className="tabs" role="tablist" aria-label="Workspace">
@@ -92,16 +108,17 @@ export function TopBar() {
       </nav>
 
       <div className="topbar-tools">
-        <label className="select">
-          <span>Preset</span>
+        <label className="preset-select">
+          <span className="sr-only">Load preset</span>
           <select
             value=""
+            aria-label="Load preset"
             onChange={(e) => {
               const name = e.target.value as PresetName | ''
               if (name) loadPreset(name)
             }}
           >
-            <option value="">Load…</option>
+            <option value="">Preset…</option>
             {PRESET_NAMES.map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -111,7 +128,7 @@ export function TopBar() {
         </label>
         <div className="project-menu-wrap">
           <button
-            className="btn small"
+            className="ghost-btn"
             type="button"
             title="Project actions"
             aria-haspopup="menu"
@@ -133,6 +150,34 @@ export function TopBar() {
                 onClick={() => fileRef.current?.click()}
               >
                 Import JSON
+              </button>
+              <div className="menu-sep" />
+              <span className="menu-label">Workspace layout</span>
+              <button
+                type="button"
+                className="menu-item"
+                role="menuitemradio"
+                aria-checked={layout === 'chain'}
+                onClick={() => {
+                  setLayout('chain')
+                  setProjectMenu(false)
+                }}
+              >
+                Chain layout
+                <span className="menu-check">{layout === 'chain' ? '✓' : ''}</span>
+              </button>
+              <button
+                type="button"
+                className="menu-item"
+                role="menuitemradio"
+                aria-checked={layout === 'canvas'}
+                onClick={() => {
+                  setLayout('canvas')
+                  setProjectMenu(false)
+                }}
+              >
+                Canvas layout
+                <span className="menu-check">{layout === 'canvas' ? '✓' : ''}</span>
               </button>
               <div className="menu-sep" />
               <button

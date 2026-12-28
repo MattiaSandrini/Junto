@@ -4,6 +4,8 @@ export type ViewName = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'r
 
 export type ActiveTab = 'builder' | 'frames'
 
+export type LayoutMode = 'chain' | 'canvas'
+
 export type Selection =
   | { kind: 'joint'; id: string }
   | { kind: 'link'; id: string }

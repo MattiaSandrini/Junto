@@ -35,6 +35,7 @@ export function JuntoScene() {
   const project = useAppStore((s) => s.project)
   const q = useAppStore((s) => s.q)
   const activeTab = useAppStore((s) => s.activeTab)
+  const layout = useAppStore((s) => s.layout)
   const selection = useAppStore((s) => s.selection)
   const framesChecked = useAppStore((s) => s.framesChecked)
   const showFrameRings = useAppStore((s) => s.showFrameRings)
@@ -149,13 +150,16 @@ export function JuntoScene() {
   return (
     <>
     <group rotation={[-Math.PI / 2, 0, 0]}>
-      {/* Floor grid on the base plane, just under the base plate */}
-      <gridHelper
-        name="junto-export-hide"
-        args={[12, 24, '#37525C', '#223A43']}
-        rotation={[Math.PI / 2, 0, 0]}
-        position={[0, 0, -0.062]}
-      />
+      {/* Floor grid on the base plane, just under the base plate. The Canvas
+          layout already draws a 2D drafting grid behind the stage. */}
+      {layout !== 'canvas' && (
+        <gridHelper
+          name="junto-export-hide"
+          args={[12, 24, '#b5c2b8', '#cdd7ce']}
+          rotation={[Math.PI / 2, 0, 0]}
+          position={[0, 0, -0.062]}
+        />
+      )}
       <BasePlate
         neutral={framesMode}
         activeSurface={
