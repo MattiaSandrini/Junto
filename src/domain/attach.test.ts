@@ -33,7 +33,7 @@ describe('attach surfaces', () => {
   it('joints mounted on the base are lifted by their body height', () => {
     // Revolute cylinder rests on the plate: origin at +0.12 (= half height).
     expect(jointMountLift('revolute')).toBe(0.12)
-    // Prismatic rail stands on the plate: origin at +0.35 (= rail half length).
-    expect(jointMountLift('prismatic')).toBe(0.35)
+    // Prismatic block is the fixed mount: origin at +0.10 (= block half height).
+    expect(jointMountLift('prismatic')).toBe(0.1)
   })
 })
