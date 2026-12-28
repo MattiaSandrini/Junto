@@ -10,41 +10,70 @@ import {
   makeLink,
   nextJointId,
   removeJoint,
+  type Frame,
   type Joint,
   type JointType,
   type Link,
   type PresetName,
   type Project,
+  sketchFK,
 } from './domain/sketch'
+import {
+  DH_BASE_FRAME_ID,
+  canonicalFrame0Local,
+  canonicalFrameLocals,
+  frame0LocalPose,
+  orderedFrames,
+} from './domain/frames'
 import { DEFAULT_LINK_LENGTH } from './domain/attach'
-import type { DHConvention } from './domain/dh'
 import { normalize } from './domain/math'
 import { clampJointValue } from './domain/limits'
 import { loadStored, scheduleStoredSave } from './storePersistence'
-import type { ContextMenuState, Selection, ViewName } from './storeTypes'
+import type { ActiveTab, ContextMenuState, Selection, ViewName } from './storeTypes'
 
-export type { ContextMenuState, MenuTarget, Selection, ViewName } from './storeTypes'
+export type { ActiveTab, ContextMenuState, MenuTarget, Selection, ViewName } from './storeTypes'
 
 interface AppState {
   project: Project
   q: Record<string, number>
+  activeTab: ActiveTab
+  /** True only after the user runs DH check; editing frames resets it. */
+  framesChecked: boolean
+  /** Rotate tool: show the orientation rings only when explicitly enabled. */
+  showFrameRings: boolean
+  /** Show numeric link lengths instead of symbolic L_i labels (off by default). */
+  numericLengths: boolean
+  /** Frames hidden from the 3D viewport only (DH computation unchanged). */
+  hiddenFrameIds: string[]
   selection: Selection | null
   contextMenu: ContextMenuState | null
   viewRequest: { view: ViewName; nonce: number } | null
   snapshotNonce: number
+  setActiveTab: (tab: ActiveTab) => void
+  checkFrames: () => void
+  toggleFrameRings: () => void
+  setNumericLengths: (show: boolean) => void
+  toggleFrameVisibility: (id: string) => void
+  setHiddenFrames: (ids: string[]) => void
   selectJoint: (id: string | null) => void
   selectLink: (id: string) => void
+  selectFrame: (id: string | null) => void
+  selectEndEffector: () => void
+  updateFrame: (id: string, patch: Partial<Pick<Frame, 'position' | 'rpy'>>) => void
+  showFrameSolution: () => void
   openContextMenu: (menu: ContextMenuState) => void
   closeContextMenu: () => void
   placeJointFromMenu: (type: JointType) => void
   addLinkFromMenu: () => void
   placeEndFromMenu: () => void
+  removeEndEffector: () => void
   resetWorkspace: () => void
   removeJoint: (id: string) => void
   updateJoint: (id: string, patch: Partial<Pick<Joint, 'type' | 'offset' | 'axis'>>) => void
   updateLink: (id: string, patch: Partial<Pick<Link, 'offset' | 'axis' | 'length'>>) => void
+  updateToolOffset: (offset: number[]) => void
+  updateToolRpy: (rpy: [number, number, number]) => void
   removeLink: (id: string) => void
-  setConvention: (convention: DHConvention) => void
   setQ: (id: string, value: number) => void
   resetQ: () => void
   loadPreset: (name: PresetName) => void
@@ -63,9 +92,24 @@ const firstJointSelection = (project: Project): Selection | null => {
   return first ? { kind: 'joint', id: first.id } : null
 }
 
+const firstFrameSelection = (project: Project): Selection | null => {
+  const first = project.frames.find((f) => f.jointId !== null)
+  return first ? { kind: 'frame', id: first.id } : null
+}
+
+const selectionForTab = (project: Project, tab: ActiveTab): Selection | null =>
+  tab === 'frames' ? firstFrameSelection(project) : firstJointSelection(project)
+
 const selectionAfterJointRemoval = (project: Project, selection: Selection | null): Selection | null => {
   if (!selection) return null
+  if (selection.kind === 'frame') {
+    const exists = project.frames.some((f) => f.id === selection.id)
+    return exists ? selection : firstFrameSelection(project)
+  }
   if (selection.kind === 'joint') return firstJointSelection(project)
+  if (selection.kind === 'ee') {
+    return project.eePlaced ? selection : firstJointSelection(project)
+  }
   const linkExists = project.links.some((l) => l.id === selection.id)
   return linkExists ? selection : firstJointSelection(project)
 }
@@ -73,21 +117,113 @@ const selectionAfterJointRemoval = (project: Project, selection: Selection | nul
 export const useAppStore = create<AppState>((set) => ({
   project: initial.project,
   q: initial.q,
+  activeTab: 'builder',
+  framesChecked: false,
+  showFrameRings: false,
+  numericLengths: false,
+  hiddenFrameIds: [],
   selection: firstJointSelection(initial.project),
   contextMenu: null,
   viewRequest: null,
   snapshotNonce: 0,
 
+  setActiveTab: (tab) =>
+    set((state) => ({
+      activeTab: tab,
+      selection: selectionForTab(state.project, tab),
+      contextMenu: null,
+      showFrameRings: false,
+    })),
+
+  checkFrames: () => set({ framesChecked: true }),
+
+  toggleFrameRings: () =>
+    set((state) => ({ showFrameRings: !state.showFrameRings })),
+
+  setNumericLengths: (show) => set({ numericLengths: show }),
+
+  toggleFrameVisibility: (id) =>
+    set((state) => ({
+      hiddenFrameIds: state.hiddenFrameIds.includes(id)
+        ? state.hiddenFrameIds.filter((x) => x !== id)
+        : [...state.hiddenFrameIds, id],
+    })),
+
+  setHiddenFrames: (ids) => set({ hiddenFrameIds: ids }),
+
   selectJoint: (id) =>
+    set((state) => ({
+      selection:
+        state.activeTab === 'builder' ? (id ? { kind: 'joint', id } : null) : state.selection,
+      contextMenu: null,
+    })),
+
+  selectLink: (id) =>
+    set((state) => ({
+      selection:
+        state.activeTab === 'builder' ? { kind: 'link', id } : state.selection,
+      contextMenu: null,
+    })),
+
+  selectEndEffector: () =>
+    set((state) => ({
+      selection:
+        state.activeTab === 'builder' ? { kind: 'ee' } : state.selection,
+      contextMenu: null,
+    })),
+
+  selectFrame: (id) =>
     set({
-      selection: id ? { kind: 'joint', id } : null,
+      selection: id ? { kind: 'frame', id } : null,
       contextMenu: null,
     }),
 
-  selectLink: (id) =>
-    set({
-      selection: { kind: 'link', id },
-      contextMenu: null,
+  updateFrame: (id, patch) =>
+    set((state) => {
+      if (id === DH_BASE_FRAME_ID) {
+        const fk = sketchFK(state.project, state.q)
+        if (!fk.joints[0]) return {}
+        const current = frame0LocalPose(state.project, fk)
+        const poseChanged = patch.position !== undefined || patch.rpy !== undefined
+        return {
+          project: {
+            ...state.project,
+            frame0: {
+              position: patch.position ?? current.position,
+              rpy: patch.rpy ?? current.rpy,
+            },
+          },
+          framesChecked: poseChanged ? false : state.framesChecked,
+        }
+      }
+      const target = state.project.frames.find((f) => f.id === id)
+      if (!target) return {}
+      const poseChanged = patch.position !== undefined || patch.rpy !== undefined
+      const frames = state.project.frames.map((f) => {
+        if (f.id !== id) return f
+        return { ...f, ...patch }
+      })
+      return {
+        project: { ...state.project, frames },
+        framesChecked: poseChanged ? false : state.framesChecked,
+      }
+    }),
+
+  showFrameSolution: () =>
+    set((state) => {
+      const locals = canonicalFrameLocals(state.project, state.q)
+      const frames = orderedFrames(state.project).map((frame, index) =>
+        index === 0 ? frame : { ...frame, ...locals[index] },
+      )
+      const canonical0 = canonicalFrame0Local(state.project, state.q)
+      return {
+        project: {
+          ...state.project,
+          frames,
+          ...(canonical0 ? { frame0: canonical0 } : {}),
+        },
+        framesChecked: true,
+      }
     }),
 
   openContextMenu: (menu) => set({ contextMenu: menu }),
@@ -111,6 +247,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         project: insertJoint(state.project, t.parentIndex, joint),
         q: { ...state.q, [id]: 0 },
+        framesChecked: false,
         selection: { kind: 'joint', id },
         contextMenu: null,
       }
@@ -126,14 +263,18 @@ export const useAppStore = create<AppState>((set) => ({
         (t.kind === 'joint' && !jointHasChildLink(state.project, t.sourceId)) ||
         (t.kind === 'base' && !baseHasChild(state.project))
       if (!allowed) return { contextMenu: null }
+      // Links are kinematic beams between joint origins: ignore the visual
+      // thickness of the surface they were clicked on. The surface only
+      // supplies the direction (axis); the link starts at the joint center.
       const link = makeLink(state.project.links, {
         parentJointId: t.parentJointId,
-        offset: t.offset,
+        offset: [0, 0, 0],
         axis: normalize(t.axis),
         length: DEFAULT_LINK_LENGTH,
       })
       return {
         project: { ...state.project, links: [...state.project.links, link] },
+        framesChecked: false,
         selection: { kind: 'link', id: link.id },
         contextMenu: null,
       }
@@ -151,18 +292,36 @@ export const useAppStore = create<AppState>((set) => ({
         (t.kind === 'rail' && t.parentIndex === state.project.joints.length - 1)
       if (!allowed) return { contextMenu: null }
       return {
-        project: { ...state.project, tool: { offset: t.offset }, eePlaced: true },
+        project: { ...state.project, tool: { offset: t.offset, rpy: [0, 0, 0] }, eePlaced: true },
+        framesChecked: false,
         contextMenu: null,
       }
     }),
 
-  resetWorkspace: () =>
-    set(() => ({
-      project: emptyProject(),
-      q: {},
-      selection: null,
+  removeEndEffector: () =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tool: { offset: [0, 0, 0], rpy: [0, 0, 0] },
+        eePlaced: false,
+      },
+      framesChecked: false,
       contextMenu: null,
+      selection:
+        state.selection?.kind === 'ee' ? null : state.selection,
     })),
+
+  resetWorkspace: () =>
+    set((state) => {
+      const project = emptyProject()
+      return {
+        project,
+        q: {},
+        framesChecked: false,
+        selection: selectionForTab(project, state.activeTab),
+        contextMenu: null,
+      }
+    }),
 
   removeJoint: (id) =>
     set((state) => {
@@ -172,6 +331,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         project,
         q,
+        framesChecked: false,
         selection: selectionAfterJointRemoval(project, state.selection),
       }
     }),
@@ -182,6 +342,7 @@ export const useAppStore = create<AppState>((set) => ({
         ...state.project,
         joints: state.project.joints.map((j) => (j.id === id ? { ...j, ...patch } : j)),
       },
+      framesChecked: false,
     })),
 
   updateLink: (id, patch) =>
@@ -190,6 +351,25 @@ export const useAppStore = create<AppState>((set) => ({
         ...state.project,
         links: state.project.links.map((l) => (l.id === id ? { ...l, ...patch } : l)),
       },
+      framesChecked: false,
+    })),
+
+  updateToolOffset: (offset) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tool: { ...state.project.tool, offset: [offset[0], offset[1], offset[2]] },
+      },
+      framesChecked: false,
+    })),
+
+  updateToolRpy: (rpy) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tool: { ...state.project.tool, rpy: [rpy[0], rpy[1], rpy[2]] },
+      },
+      framesChecked: false,
     })),
 
   removeLink: (id) =>
@@ -198,12 +378,10 @@ export const useAppStore = create<AppState>((set) => ({
       const sel = state.selection
       return {
         project: { ...state.project, links },
+        framesChecked: false,
         selection: sel && sel.kind === 'link' && sel.id === id ? null : sel,
       }
     }),
-
-  setConvention: (convention) =>
-    set((state) => ({ project: { ...state.project, convention } })),
 
   setQ: (id, value) =>
     set((state) => {
@@ -215,23 +393,25 @@ export const useAppStore = create<AppState>((set) => ({
   resetQ: () => set({ q: {} }),
 
   loadPreset: (name) =>
-    set(() => {
+    set((state) => {
       const project = createPreset(name)
       return {
         project,
         q: {},
-        selection: firstJointSelection(project),
+        framesChecked: false,
+        selection: selectionForTab(project, state.activeTab),
         contextMenu: null,
       }
     }),
 
   setProject: (project) =>
-    set({
+    set((state) => ({
       project,
       q: {},
-      selection: firstJointSelection(project),
+      framesChecked: false,
+      selection: selectionForTab(project, state.activeTab),
       contextMenu: null,
-    }),
+    })),
 
   setView: (view) =>
     set((state) => ({

@@ -1,5 +1,5 @@
 import { useAppStore } from '../store'
-import { fmt, linkEndpoints } from './format'
+import { jointLabel, linkEndpoints, linkLabel } from './format'
 
 export function StructureHud() {
   const project = useAppStore((s) => s.project)
@@ -8,6 +8,8 @@ export function StructureHud() {
   const selectLink = useAppStore((s) => s.selectLink)
   const removeJoint = useAppStore((s) => s.removeJoint)
   const removeLink = useAppStore((s) => s.removeLink)
+  const removeEndEffector = useAppStore((s) => s.removeEndEffector)
+  const selectEndEffector = useAppStore((s) => s.selectEndEffector)
 
   return (
     <aside className="hud structure-hud">
@@ -29,7 +31,7 @@ export function StructureHud() {
                 <span className={`badge ${joint.type}`}>
                   {joint.type === 'revolute' ? 'R' : 'P'}
                 </span>
-                <span className="chain-name">J{index + 1}</span>
+                <span className="chain-name">{jointLabel(index + 1)}</span>
                 <span className="muted">{joint.type}</span>
                 <span
                   role="button"
@@ -74,12 +76,11 @@ export function StructureHud() {
                   onClick={() => selectLink(link.id)}
                 >
                   <span className="badge link">L</span>
-                  <span className="chain-name">L{i + 1}</span>
+                  <span className="chain-name">{linkLabel(i + 1)}</span>
                   <span className="muted link-detail">
                     <span>
-                      from {from} to {to},
+                      from {from} to {to}
                     </span>
-                    <span>length: {fmt(link.length, 2)}</span>
                   </span>
                   <span
                     role="button"
@@ -102,6 +103,44 @@ export function StructureHud() {
           )}
         </ul>
       </section>
+
+      {project.eePlaced && (
+        <>
+          <div className="hud-divider" />
+
+          <section className="hud-group">
+            <div className="panel-head">
+              <h2>End effector</h2>
+              <span className="muted">tool</span>
+            </div>
+            <ul className="chain-list">
+              <li>
+                <button
+                  type="button"
+                  className={`chain-row${selection?.kind === 'ee' ? ' selected' : ''}`}
+                  onClick={selectEndEffector}
+                >
+                  <span className="badge ee">E</span>
+                  <span className="chain-name">EE</span>
+                  <span className="muted">end effector</span>
+                  <span
+                    role="button"
+                    tabIndex={-1}
+                    className="remove"
+                    title="Remove end effector"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      removeEndEffector()
+                    }}
+                  >
+                    ×
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </section>
+        </>
+      )}
     </aside>
   )
 }

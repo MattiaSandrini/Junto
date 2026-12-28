@@ -41,7 +41,7 @@ export function JointAngles({
     <div className="vec3">
       {AXIS_FIELDS.map((label, i) => (
         <label key={label} className="field">
-          <span>{label}°</span>
+          <span className={`axis-tag axis-${['x', 'y', 'z'][i]}`}>{label}°</span>
           <NumInput
             value={(angles[i] * 180) / Math.PI}
             step={5}

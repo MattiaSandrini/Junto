@@ -4,12 +4,12 @@
 learning the **Denavit–Hartenberg convention** by hand: build a stylized robot chain
 from joints and links, then assign the reference frames yourself and derive the DH table.
 
-> **Status:** early development (M1 — Robot Builder). The hosted version will live at
-> <https://junto.sandrini.cc>.
+> **Status:** early development (M2 — Robot Builder + Frames Lab). The hosted version will
+> live at <https://junto.sandrini.cc>.
 
-## Planned features
+## Features
 
-### Module 1 — Robot Builder (available now)
+### Module 1 — Robot Builder
 - Add **revolute** (cylinder) and **prismatic** (square block + sliding rail) joints with
   a right-click context menu on the 3D scene: click a face of the base plate, a joint, a
   link or a prismatic rail end to attach there. The new object snaps to the clicked face
@@ -17,20 +17,23 @@ from joints and links, then assign the reference frames yourself and derive the 
 - Serial chains alternate joint → link → joint: a joint accepts one outgoing link, a link
   accepts one child joint, and the base accepts either only while empty. Occupied faces
   say so in the context menu.
-- **Links are explicit placed beams** (default length 0.4, editable in the selection HUD
-  from 0.05) mounted on their support joint or the base; their far end and side are valid
-  attach surfaces for the next joint.
+- **Links are explicit placed beams** (default length 0.4, minimum 0.05; numeric lengths
+  are editable in the selection HUD via the *Numeric* toggle, symbolic `Lᵢ` is shown by
+  default) mounted on their support joint or the base. A link starts at the support
+  joint origin: the clicked face only sets its direction, so `link.length` is the true
+  joint-to-joint distance; its far end and side are valid attach surfaces for the next
+  joint.
 - Select a joint to orient it with the on-object RGB rotation rings or the `RX°/RY°/RZ°`
   fields in the bottom selection HUD. Delete removes the selected joint or link.
 - **End effector**: violet C-shaped gripper placed from the context menu on a free
   terminal link end or on the rail end of the last prismatic joint.
 - **Drive HUD** (right): θ/d rows with editable numeric inputs and clamped sliders
   (revolute ±180°, prismatic ±rail travel), with a Reset that only zeroes `q`.
-- **Structure HUD** (left): Joints and Links as separate sections, with support and length
+- **Structure HUD** (left): Joints and Links as separate sections, labeled `J₁…Jₙ` / `L₁…Lₙ`, with support endpoint
   details for each link.
 - **View dock** (bottom-right): light 3D ViewCube with clickable faces/edges/corners, an
-  **Iso** button and **Save JPG**.
-- **Save JPG**: white-background snapshot with a *Kinematic schematic* overlay — RGB
+  **Iso** button and **Snapshot**.
+- **Snapshot**: white-background snapshot with a *Kinematic schematic* overlay — RGB
   frame triads, double-headed revolute arcs and prismatic arrows, double-arrow link
   dimensions, and a legend bar. Dense chains automatically switch to a compact export:
   smaller frames without axis letters, symbol-only tags (`F`/`L`/`θ`/`d`) with leaders,
@@ -38,21 +41,43 @@ from joints and links, then assign the reference frames yourself and derive the 
 - **Presets**: 2R planar, 3R spatial, SCARA.
 - **Persistence**: autosave in `localStorage`; JSON export/import; reset confirmation.
 
-### Module 2 — Frames Lab (coming next)
-- Candidate geometry is computed for you: joint axes, common normals, intersections.
-- Place frames `F0 … Fn` with snapping and immediate rule-by-rule DH validation.
-- Junto extracts `θ, d, a, α` from your frames and shows the 4×4 matrices and the
-  cumulative transform.
-- Invalid frames are flagged with the rule that was broken; you can still force them
-  and see the computed parameters, the residual and the end-effector deviation.
-- Toggle between the **standard** (default) and **modified (Craig)** conventions.
+### Module 2 — Frames Lab
+The lab is a two-phase exercise: **place first, check later**.
+- **Placement phase (default)** — the Frames HUD lists the anchored `F_b` reference on
+  the base plate first, then the editable `F₀` DH base frame on joint 1, one frame per
+  joint (`F₁ … Fₙ`) and the anchored `F_e` tool reference with neutral state: no validation marks,
+  no DH parameters, no matrix or solution are shown while you position frames.
+- **Frame editing**: select a frame in the list or in the 3D scene; edit local
+  position and RPY in the bottom editor or drag the RGB orientation rings (5° steps).
+  Frames are attached to their joint's distal frame, so they follow the robot as you
+  drive it.
+- **DH check**: when all frames are placed, press **DH check** in the DH panel. Only
+  then the frames are validated rule by rule and the table is built:
+  - standard: `z_k` on joint `k+1` axis in the same positive direction as the joint,
+    `z_n` on the last joint axis, `x_i ⟂ z_{i-1}`, `x_i ⟂ z_i`, origin on the common
+    normal; `F₀` is validated against joint 1 (same direction and on its axis).
+- After the check the HUD shows valid/invalid states, the frame editor lists
+  the rules, and the DH panel shows a mixed symbolic table (joint variable θ or d,
+  link lengths named `L₁…Lₙ`, including sums such as `L₃ + L₄` when a fixed distance
+  spans adjacent links; symbolic by default, the Numeric toggle in the link Length
+  field switches to numbers; null entries `0`, fixed angles in degrees) plus the
+  `Correct · exact` / `Projected` status pill. Invalid frames are not blocked:
+  parameters are projected and the hypothetical end effector is drawn as a violet
+  wireframe ghost.
+- **Visibility**: each frame row in the Frames HUD has an eye toggle to hide/show that
+  frame in the viewport without changing the DH computation, plus an **All** toggle in
+  the panel header to hide/show every frame at once. Selecting a frame shows X/Y/Z
+  labels on its axes.
+- **Re-checking**: editing any frame pose (fields, rings) returns to the placement phase
+  and hides the results until **DH check** is pressed again. **Show solution** is available after the check and places all frames on the
+  canonical DH solution.
+- **Persistence**: project schema v2 stores the frames; v1 projects migrate
+  automatically with default frames.
 
 ## Conventions
 
-| Convention | Index | Transform |
-| --- | --- | --- |
-| Standard (classic, default) | `i = 1..n`, distal frames | `T = Rz(θ) Tz(d) Tx(a) Rx(α)` |
-| Modified (Craig) | `i = 1..n`, proximal frames | `T = Rx(α) Tx(a) Rz(θ) Tz(d)` |
+Only the standard (distal-frame) Denavit–Hartenberg convention is supported:
+`i = 1..n`, `T = Rz(θ) Tz(d) Tx(a) Rx(α)`.
 
 ## Development
 

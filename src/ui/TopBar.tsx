@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useAppStore } from '../store'
 import { PRESET_NAMES, parseProject, type PresetName } from '../domain/sketch'
-import type { DHConvention } from '../domain/dh'
 import { ResetConfirm } from './ResetConfirm'
 
 export function TopBar() {
   const project = useAppStore((s) => s.project)
   const loadPreset = useAppStore((s) => s.loadPreset)
-  const setConvention = useAppStore((s) => s.setConvention)
   const setProject = useAppStore((s) => s.setProject)
   const resetWorkspace = useAppStore((s) => s.resetWorkspace)
+  const activeTab = useAppStore((s) => s.activeTab)
+  const setActiveTab = useAppStore((s) => s.setActiveTab)
   const fileRef = useRef<HTMLInputElement>(null)
   const [projectMenu, setProjectMenu] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -66,12 +66,24 @@ export function TopBar() {
         <span className="brand-sub">Denavit–Hartenberg lab</span>
       </div>
 
-      <nav className="tabs">
-        <button className="tab active" type="button">
+      <nav className="tabs" role="tablist" aria-label="Workspace">
+        <button
+          className={`tab ${activeTab === 'builder' ? 'active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'builder'}
+          onClick={() => setActiveTab('builder')}
+        >
           Robot Builder
         </button>
-        <button className="tab" type="button" disabled title="Coming in the next milestone">
-          Frames Lab <span className="soon">soon</span>
+        <button
+          className={`tab ${activeTab === 'frames' ? 'active' : ''}`}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'frames'}
+          onClick={() => setActiveTab('frames')}
+        >
+          Frames Lab
         </button>
       </nav>
 
@@ -91,16 +103,6 @@ export function TopBar() {
                 {n}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="select">
-          <span>DH</span>
-          <select
-            value={project.convention}
-            onChange={(e) => setConvention(e.target.value as DHConvention)}
-          >
-            <option value="standard">Standard</option>
-            <option value="craig">Craig (modified)</option>
           </select>
         </label>
         <div className="project-menu-wrap">

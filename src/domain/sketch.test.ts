@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createPreset,
+  defaultFramesFor,
   insertJoint,
   parseProject,
   removeJoint,
@@ -48,12 +49,13 @@ describe('alignZToAxis', () => {
 describe('sketchFK', () => {
   it('returns the tool offset when there are no joints', () => {
     const p: Project = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       convention: 'standard',
       joints: [],
       links: [],
       tool: { offset: [0.1, 0.2, 0.3] },
       eePlaced: true,
+      frames: defaultFramesFor([]),
     }
     const fk = sketchFK(p)
     expect(approxEqualVec(fk.eeOrigin, [0.1, 0.2, 0.3], 1e-12)).toBe(true)
@@ -78,7 +80,7 @@ describe('sketchFK', () => {
 
   it('slides a prismatic joint along its (tilted) axis', () => {
     const p: Project = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       convention: 'standard',
       joints: [
         {
@@ -91,6 +93,14 @@ describe('sketchFK', () => {
       links: [],
       tool: { offset: [0, 0, 0] },
       eePlaced: false,
+      frames: defaultFramesFor([
+        {
+          id: 'p1',
+          type: 'prismatic',
+          offset: [0, 0, 0],
+          axis: [1, 1, 0],
+        },
+      ]),
     }
     const fk = sketchFK(p, { p1: 2 })
     const s = Math.SQRT2
@@ -234,5 +244,28 @@ describe('parseProject', () => {
     expect(() =>
       parseProject(JSON.stringify({ schemaVersion: 1, convention: 'standard', joints: [], tool: {} })),
     ).toThrow()
+  })
+
+  it('migrates a v1 project to v2 with default frames', () => {
+    const p = createPreset('SCARA')
+    const legacy = JSON.parse(JSON.stringify(p))
+    legacy.schemaVersion = 1
+    delete legacy.frames
+    const parsed = parseProject(JSON.stringify(legacy))
+    expect(parsed.schemaVersion).toBe(2)
+    expect(parsed.frames).toHaveLength(parsed.joints.length + 1)
+    expect(parsed.frames[0].jointId).toBeNull()
+    expect(parsed.frames.map((f) => f.jointId)).toEqual([null, ...parsed.joints.map((j) => j.id)])
+  })
+
+  it('rejects broken v2 frame sets', () => {
+    const p = createPreset('2R planar')
+    const missing = JSON.parse(JSON.stringify(p))
+    missing.frames = missing.frames.filter((f: { jointId: string | null }) => f.jointId !== '2r-j2')
+    expect(() => parseProject(JSON.stringify(missing))).toThrow(/no frame/i)
+
+    const duplicateBase = JSON.parse(JSON.stringify(p))
+    duplicateBase.frames.push({ ...duplicateBase.frames[0], id: 'another-base' })
+    expect(() => parseProject(JSON.stringify(duplicateBase))).toThrow(/base frame/i)
   })
 })

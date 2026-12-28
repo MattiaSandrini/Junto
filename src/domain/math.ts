@@ -160,3 +160,27 @@ export function invertRigid(m: Mat4): Mat4 {
     0, 0, 0, 1,
   ]
 }
+
+/** Orientation from RPY angles (radians): R = Rz(rz) * Ry(ry) * Rx(rx). */
+export function rotationFromRpy(rpy: Vec3): Mat4 {
+  return mulAll(rotationZ(rpy[2]), rotationY(rpy[1]), rotationX(rpy[0]))
+}
+
+/** Extract RPY angles (radians) from a rotation matrix R = Rz Ry Rx. */
+export function rpyFromRotation(m: Mat4): Vec3 {
+  const r20 = Math.max(-1, Math.min(1, m[8]))
+  const ry = Math.asin(-r20)
+  const cy = Math.cos(ry)
+  let rx: number
+  let rz: number
+  if (Math.abs(cy) > 1e-8) {
+    rx = Math.atan2(m[9], m[10])
+    rz = Math.atan2(m[4], m[0])
+  } else {
+    // Gimbal lock: choose rx = 0 and put the full rotation in rz.
+    rx = 0
+    rz = Math.atan2(-m[1], m[5])
+  }
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+  return [wrap(rx), wrap(ry), wrap(rz)]
+}

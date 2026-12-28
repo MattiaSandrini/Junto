@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
-import { DoubleSide, type Group } from 'three'
+import { DoubleSide, Mesh, type Group } from 'three'
 import type { Link } from '../domain/sketch'
 import {
   linkEndSurface,
@@ -21,10 +21,15 @@ import {
 import { HIGHLIGHT, localPoint, type MenuOpener } from './helpers'
 import type { PoseProp } from './transform'
 
+/** Default mesh raycast, restored when leaving Frames Lab. */
+const DEFAULT_RAYCAST = Mesh.prototype.raycast
+const NO_RAYCAST = () => null
+
 export function LinkVisual({
   link,
   pose,
   selected,
+  neutral,
   activeSurface,
   onSelect,
   onMenu,
@@ -32,11 +37,15 @@ export function LinkVisual({
   link: Link
   pose: PoseProp
   selected: boolean
+  /** Frames Lab: neutral translucent body so frame axes read clearly. */
+  neutral?: boolean
   activeSurface: string | null
   onSelect: () => void
   onMenu: MenuOpener
 }) {
   const groupRef = useRef<Group>(null)
+  // Frames Lab: robot body must not intercept clicks/rays meant for frames.
+  const disableRaycast = neutral ? NO_RAYCAST : DEFAULT_RAYCAST
   const [hover, setHover] = useState<string | null>(null)
   const len = link.length
   const rel: Mat4 = mul(
@@ -72,13 +81,13 @@ export function LinkVisual({
 
   const litSide = activeSurface === 'side' || hover === 'side'
   const litEnd = activeSurface === 'end' || hover === 'end'
-  const baseColor = selected ? '#ffd166' : '#98a2b3'
-  const colorFor = (lit: boolean) => (lit ? HIGHLIGHT : baseColor)
-  const glow = (lit: boolean) => (lit ? 0.6 : selected ? 0.35 : 0)
+  const baseColor = neutral ? '#a3adbd' : selected ? '#ffd166' : '#98a2b3'
+  const colorFor = (lit: boolean) => (neutral ? '#a3adbd' : lit ? HIGHLIGHT : baseColor)
+  const glow = (lit: boolean) => (neutral ? 0 : lit ? 0.6 : selected ? 0.35 : 0)
 
   return (
     <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>
-      <mesh
+      <mesh raycast={disableRaycast}
         rotation={[Math.PI / 2, 0, 0]}
         position={[0, 0, len / 2]}
         onClick={click}
@@ -92,15 +101,18 @@ export function LinkVisual({
         <cylinderGeometry args={[LINK_RADIUS, LINK_RADIUS, len, 20, 1, true]} />
         <meshStandardMaterial
           color={colorFor(litSide)}
-          emissive={litSide ? HIGHLIGHT : '#ffd166'}
+          emissive={neutral ? '#000000' : litSide ? HIGHLIGHT : '#ffd166'}
           emissiveIntensity={glow(litSide)}
-          roughness={0.45}
-          metalness={0.15}
+          roughness={neutral ? 0.65 : 0.45}
+          metalness={neutral ? 0.05 : 0.15}
+          transparent={neutral}
+          opacity={neutral ? 0.3 : 1}
+          depthWrite={!neutral}
           side={DoubleSide}
         />
       </mesh>
       {/* far end face (attach surface) */}
-      <mesh
+      <mesh raycast={disableRaycast}
         position={[0, 0, len]}
         onClick={click}
         onContextMenu={contextEnd}
@@ -113,22 +125,28 @@ export function LinkVisual({
         <circleGeometry args={[LINK_RADIUS, 20]} />
         <meshStandardMaterial
           color={colorFor(litEnd)}
-          emissive={litEnd ? HIGHLIGHT : '#ffd166'}
+          emissive={neutral ? '#000000' : litEnd ? HIGHLIGHT : '#ffd166'}
           emissiveIntensity={glow(litEnd)}
-          roughness={0.45}
-          metalness={0.15}
+          roughness={neutral ? 0.65 : 0.45}
+          metalness={neutral ? 0.05 : 0.15}
+          transparent={neutral}
+          opacity={neutral ? 0.3 : 1}
+          depthWrite={!neutral}
           side={DoubleSide}
         />
       </mesh>
       {/* base face, glued to the support */}
-      <mesh position={[0, 0, 0]} rotation={[Math.PI, 0, 0]} onClick={click}>
+      <mesh raycast={disableRaycast} position={[0, 0, 0]} rotation={[Math.PI, 0, 0]} onClick={click}>
         <circleGeometry args={[LINK_RADIUS, 20]} />
         <meshStandardMaterial
           color={baseColor}
-          emissive="#ffd166"
-          emissiveIntensity={selected ? 0.35 : 0}
-          roughness={0.45}
-          metalness={0.15}
+          emissive={neutral ? '#000000' : '#ffd166'}
+          emissiveIntensity={neutral ? 0 : selected ? 0.35 : 0}
+          roughness={neutral ? 0.65 : 0.45}
+          metalness={neutral ? 0.05 : 0.15}
+          transparent={neutral}
+          opacity={neutral ? 0.3 : 1}
+          depthWrite={!neutral}
           side={DoubleSide}
         />
       </mesh>

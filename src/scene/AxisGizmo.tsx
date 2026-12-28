@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { Plane, Raycaster, Vector2, Vector3, type Group } from 'three'
-import { useAppStore } from '../store'
 import { cross, dot, normalize, type Vec3 } from '../domain/math'
 import type { PoseProp } from './transform'
 
@@ -70,25 +69,27 @@ interface DragState {
 }
 
 /**
- * CAD-style rotation rings around the selected joint (parent frame X/Y/Z).
- * Dragging a ring rotates the joint axis in 15° steps, snapping to the
- * parent axes when close.
+ * CAD-style rotation rings around the selected object (local frame X/Y/Z).
+ * Dragging a ring rotates the given axis vector in 15° steps, snapping to
+ * the frame axes when close. Used for joints (axis in parent frame) and the
+ * end effector (tool offset direction in the last-joint frame).
  */
 export function AxisGizmo({
-  jointId,
   axis,
   pose,
+  onChange,
 }: {
-  jointId: string
   axis: Vec3
   pose: PoseProp
+  onChange: (axis: Vec3) => void
 }) {
   const groupRef = useRef<Group>(null)
   const [hover, setHover] = useState<RingAxis | null>(null)
   const [dragging, setDragging] = useState<RingAxis | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const raycaster = useRef(new Raycaster())
-  const updateJoint = useAppStore((s) => s.updateJoint)
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
   const rawControls = useThree((s) => s.controls)
@@ -151,7 +152,7 @@ export function AxisGizmo({
       d.lastAngle = ang
       const snapped = Math.round(d.total / STEP) * STEP
       const ringVec = RING_AXES.find((r) => r.name === d.axis)!.vec
-      updateJoint(jointId, { axis: softSnap(rotateAround(d.startAxis, ringVec, snapped)) })
+      onChangeRef.current(softSnap(rotateAround(d.startAxis, ringVec, snapped)))
     }
     const up = () => {
       dragRef.current = null
@@ -165,7 +166,7 @@ export function AxisGizmo({
       if (controls) controls.enabled = true
       gl.domElement.style.cursor = ''
     }
-  }, [dragging, controls, gl, camera, jointId, updateJoint])
+  }, [dragging, controls, gl, camera])
 
   return (
     <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>

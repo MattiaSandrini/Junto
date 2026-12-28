@@ -11,6 +11,10 @@ import { StructureHud } from './ui/StructureHud'
 import { Inspector } from './ui/Inspector'
 import { ContextMenu } from './ui/ContextMenu'
 import { ViewOptions } from './ui/ViewOptions'
+import { FramesHud } from './ui/FramesHud'
+import { DhPanel } from './ui/DhPanel'
+import { FrameEditor } from './ui/FrameEditor'
+import { AxisLegend } from './ui/AxisLegend'
 
 function isTypingTarget(el: HTMLElement | null): boolean {
   if (!el) return false
@@ -32,9 +36,11 @@ function useKeyboardShortcuts() {
       if (e.key !== 'Delete' && e.key !== 'Backspace') return
       if (isTypingTarget(document.activeElement as HTMLElement | null)) return
       if (!s.selection) return
+      if (s.selection.kind === 'frame') return
       e.preventDefault()
       if (s.selection.kind === 'joint') s.removeJoint(s.selection.id)
-      else s.removeLink(s.selection.id)
+      else if (s.selection.kind === 'link') s.removeLink(s.selection.id)
+      else s.removeEndEffector()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -43,6 +49,7 @@ function useKeyboardShortcuts() {
 
 export default function App() {
   useKeyboardShortcuts()
+  const activeTab = useAppStore((s) => s.activeTab)
 
   return (
     <div className="app">
@@ -55,7 +62,11 @@ export default function App() {
             onCreated={({ gl }) => {
               gl.domElement.addEventListener('contextmenu', (e) => e.preventDefault())
             }}
-            onPointerMissed={() => useAppStore.getState().selectJoint(null)}
+            onPointerMissed={() => {
+              const s = useAppStore.getState()
+              if (s.activeTab === 'frames') s.selectFrame(null)
+              else s.selectJoint(null)
+            }}
           >
             <color attach="background" args={['#101216']} />
             <ambientLight intensity={0.55} />
@@ -68,11 +79,22 @@ export default function App() {
             <OrbitControls makeDefault enableDamping={false} target={[0, 0.28, 0]} />
           </Canvas>
           <ViewOptions />
-          <DriveHud />
-          <StructureHud />
-          <Inspector />
+          {activeTab === 'builder' ? (
+            <>
+              <DriveHud />
+              <StructureHud />
+              <Inspector />
+              <div className="canvas-hint">Right-click a face to add the next joint or link</div>
+            </>
+          ) : (
+            <>
+              <AxisLegend />
+              <FramesHud />
+              <DhPanel />
+              <FrameEditor />
+            </>
+          )}
           <ContextMenu />
-          <div className="canvas-hint">Right-click a face to add the next joint or link</div>
         </main>
       </div>
     </div>

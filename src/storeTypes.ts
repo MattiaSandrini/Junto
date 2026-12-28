@@ -2,9 +2,13 @@ import type { Vec3 } from './domain/math'
 
 export type ViewName = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right'
 
+export type ActiveTab = 'builder' | 'frames'
+
 export type Selection =
   | { kind: 'joint'; id: string }
   | { kind: 'link'; id: string }
+  | { kind: 'frame'; id: string }
+  | { kind: 'ee' }
 
 export interface MenuTarget {
   kind: 'base' | 'joint' | 'link' | 'rail'

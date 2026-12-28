@@ -23,15 +23,15 @@ export function ViewOptions() {
         <button
           className="view-icon-btn"
           type="button"
-          title="Save JPG (white background)"
-          aria-label="Save JPG"
+          title="Save snapshot (white background)"
+          aria-label="Save snapshot"
           onClick={requestSnapshot}
         >
           <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
             <path d="M2 5.2h2.2l.9-1.4h5.8l.9 1.4H14v7.3H2V5.2Z" strokeLinejoin="round" />
             <circle cx="8" cy="8.7" r="2.1" />
           </svg>
-          <span>JPG</span>
+          <span>Snapshot</span>
         </button>
       </div>
     </div>

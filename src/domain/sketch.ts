@@ -1,7 +1,7 @@
-import type { DHConvention } from './dh'
 import { PRISMATIC_RAIL_HALF } from './attach'
 import {
   alignZToAxis,
+  dot,
   identity,
   invertRigid,
   length,
@@ -9,6 +9,9 @@ import {
   normalize,
   originOf,
   rotationZ,
+  rotationFromRpy,
+  scale,
+  sub,
   transformDirection,
   transformPoint,
   translation,
@@ -45,15 +48,37 @@ export interface Link {
   length: number
 }
 
+/**
+ * A kinematic frame used by the DH Frames Lab. F0 (jointId === null)
+ * is expressed in the world frame; every other frame is expressed in the
+ * distal frame of the joint it is attached to. Rotation is Rz(rz) Ry(ry) Rx(rx).
+ */
+export interface Frame {
+  id: string
+  jointId: string | null
+  position: Vec3
+  rpy: Vec3
+}
+
+/** Editable DH base frame F0, expressed local to joint 1's proximal frame. */
+export interface Frame0Pose {
+  position: Vec3
+  rpy: Vec3
+}
+
 export interface Project {
-  schemaVersion: 1
-  convention: DHConvention
+  schemaVersion: 2
+  convention: 'standard'
   joints: Joint[]
   links: Link[]
-  /** End-effector / tool offset in the last joint's distal frame. */
-  tool: { offset: Vec3 }
+  /** End-effector pose in the last joint's distal frame: position + RPY orientation. */
+  tool: { offset: Vec3; rpy?: Vec3 }
   /** True once the end effector has been placed (or loaded from a project). */
   eePlaced: boolean
+  /** Ordered frame set: anchored base reference (F_b) and one frame per joint (F1..Fn). */
+  frames: Frame[]
+  /** Optional custom pose for DH frame F0 (local to joint 1 proximal); omitted = canonical. */
+  frame0?: Frame0Pose
 }
 
 export interface JointPose {
@@ -77,15 +102,29 @@ function mk(id: string, type: JointType, offset: Vec3, axis: Vec3): Joint {
   return { id, type, offset, axis }
 }
 
+/** Default base frame (F0) plus one identity frame attached to each joint. */
+export function defaultFramesFor(joints: Joint[]): Frame[] {
+  return [
+    { id: 'frame-base', jointId: null, position: [0, 0, 0], rpy: [0, 0, 0] },
+    ...joints.map((j) => ({
+      id: `frame-${j.id}`,
+      jointId: j.id,
+      position: [0, 0, 0] as Vec3,
+      rpy: [0, 0, 0] as Vec3,
+    })),
+  ]
+}
+
 /** Blank workspace: no joints, no links, end effector at the origin. */
 export function emptyProject(): Project {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     convention: 'standard',
     joints: [],
     links: [],
-    tool: { offset: [0, 0, 0] },
+    tool: { offset: [0, 0, 0], rpy: [0, 0, 0] },
     eePlaced: false,
+    frames: defaultFramesFor([]),
   }
 }
 
@@ -156,12 +195,13 @@ export function createPreset(name: PresetName): Project {
       break
   }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     convention: 'standard',
     joints,
     links: links ?? defaultLinksFor(joints, tool),
-    tool: { offset: tool },
+    tool: { offset: tool, rpy: [0, 0, 0] },
     eePlaced: true,
+    frames: defaultFramesFor(joints),
   }
 }
 
@@ -182,7 +222,16 @@ export function insertJoint(project: Project, parentIndex: number, joint: Joint)
   const raw = parentIndex + 1
   const index = Math.max(0, Math.min(joints0.length, raw))
   const joints = [...joints0.slice(0, index), joint, ...joints0.slice(index)]
-  return { ...project, joints }
+  const frames = [
+    ...project.frames,
+    {
+      id: `frame-${joint.id}`,
+      jointId: joint.id,
+      position: [0, 0, 0] as Vec3,
+      rpy: [0, 0, 0] as Vec3,
+    },
+  ]
+  return { ...project, joints, frames }
 }
 
 /** Remove a joint and the links mounted on it. */
@@ -191,7 +240,8 @@ export function removeJoint(project: Project, jointId: string): Project {
   if (idx < 0) return project
   const joints = project.joints.filter((j) => j.id !== jointId)
   const links = project.links.filter((l) => l.parentJointId !== jointId)
-  return { ...project, joints, links }
+  const frames = project.frames.filter((f) => f.jointId !== jointId)
+  return { ...project, joints, links, frames }
 }
 
 /** True when the base already has its single child (a joint or a link). */
@@ -266,7 +316,10 @@ export function sketchFK(project: Project, q: Record<string, number> = {}): Sket
   }
   const ee = mul(
     parent,
-    translation(project.tool.offset[0], project.tool.offset[1], project.tool.offset[2]),
+    mul(
+      translation(project.tool.offset[0], project.tool.offset[1], project.tool.offset[2]),
+      rotationFromRpy(project.tool.rpy ?? [0, 0, 0]),
+    ),
   )
   return { joints, ee, eeOrigin: originOf(ee) }
 }
@@ -330,6 +383,59 @@ function migrateLegacyLinks(
   return out
 }
 
+/**
+ * Older Robot Builder versions stored the visual surface offset of a link
+ * (revolute radius, cap half-height, prismatic face) in link.offset, and the
+ * child joint inherited it. That made joint distances depend on decorative
+ * geometry. Move each link origin back to its parent joint frame and shift the
+ * element mounted at its far end by the same vector, preserving the physical
+ * robot while making link.length the true joint-to-joint distance.
+ */
+function normalizeLinkMounts(project: Project): Project {
+  if (project.links.length === 0) return project
+  const joints = project.joints.map((j) => ({ ...j, offset: [...j.offset] as Vec3 }))
+  const tool = {
+    ...project.tool,
+    offset: [...project.tool.offset] as Vec3,
+    rpy: [...(project.tool.rpy ?? ([0, 0, 0] as Vec3))] as Vec3,
+  }
+  let changed = false
+  const links = project.links.map((link) => {
+    const off = link.offset
+    if (length(off) < 1e-9) return link
+    if (link.parentJointId !== null && !joints.some((j) => j.id === link.parentJointId)) {
+      return link
+    }
+    const pIdx = link.parentJointId === null
+      ? -1
+      : joints.findIndex((j) => j.id === link.parentJointId)
+    const axis = normalize(link.axis)
+    const matchesFarEnd = (offset: Vec3): boolean => {
+      const delta = sub(offset, off)
+      const along = dot(delta, axis)
+      const radial = length(sub(delta, scale(axis, along)))
+      const endLike = Math.abs(along - link.length) <= 3e-3 && radial <= 3e-3
+      const sideLike =
+        Math.abs(along - link.length / 2) <= 3e-3 && radial <= 0.06
+      return endLike || sideLike
+    }
+    let moved = false
+    const next = joints[pIdx + 1]
+    if (next && matchesFarEnd(next.offset)) {
+      next.offset = sub(next.offset, off)
+      moved = true
+    } else if (project.eePlaced && !next && pIdx === joints.length - 1 && matchesFarEnd(tool.offset)) {
+      tool.offset = sub(tool.offset, off)
+      moved = true
+    }
+    if (!moved) return link
+    changed = true
+    return { ...link, offset: [0, 0, 0] as Vec3 }
+  })
+  if (!changed) return project
+  return { ...project, joints, links, tool }
+}
+
 export function parseProject(text: string): Project {
   let data: unknown
   try {
@@ -339,9 +445,11 @@ export function parseProject(text: string): Project {
   }
   if (!data || typeof data !== 'object') throw new Error('Project must be an object.')
   const obj = data as Record<string, unknown>
-  if (obj.schemaVersion !== 1) throw new Error('Unsupported project version.')
-  if (obj.convention !== 'standard' && obj.convention !== 'craig') {
-    throw new Error('Unknown convention (expected "standard" or "craig").')
+  if (obj.schemaVersion !== 1 && obj.schemaVersion !== 2) {
+    throw new Error('Unsupported project version.')
+  }
+  if (obj.convention !== 'standard') {
+    throw new Error('Only the standard DH convention is supported.')
   }
   if (!Array.isArray(obj.joints)) throw new Error('Missing joints array.')
   const ids = new Set<string>()
@@ -365,19 +473,21 @@ export function parseProject(text: string): Project {
 
   const toolRaw = obj.tool as Record<string, unknown> | undefined
   if (!toolRaw || !isVec3(toolRaw.offset)) throw new Error('Missing tool offset.')
-  const tool = { offset: toolRaw.offset }
+  const rpy = isVec3(toolRaw.rpy) ? toolRaw.rpy : ([0, 0, 0] as Vec3)
+  const tool = { offset: toolRaw.offset, rpy }
 
   const eePlaced =
     typeof obj.eePlaced === 'boolean'
       ? obj.eePlaced
       : tool.offset[0] !== 0 || tool.offset[1] !== 0 || tool.offset[2] !== 0
   const projectBase: Project = {
-    schemaVersion: 1,
-    convention: obj.convention,
+    schemaVersion: 2,
+    convention: 'standard',
     joints,
     links: [],
     tool,
     eePlaced,
+    frames: defaultFramesFor(joints),
   }
 
   let links: Link[]
@@ -428,5 +538,63 @@ export function parseProject(text: string): Project {
     }
   }
 
-  return { ...projectBase, links }
+  let frames: Frame[]
+  if (obj.frames === undefined) {
+    // v1 projects (and hand-written minimal files) start with default frames.
+    frames = defaultFramesFor(joints)
+  } else {
+    if (!Array.isArray(obj.frames)) throw new Error('Missing frames array.')
+    const frameIds = new Set<string>()
+    const seenJointIds = new Set<string>()
+    let baseCount = 0
+    const parsed: Frame[] = obj.frames.map((raw, index) => {
+      if (!raw || typeof raw !== 'object') throw new Error(`Frame ${index + 1} is invalid.`)
+      const f = raw as Record<string, unknown>
+      if (typeof f.id !== 'string' || f.id.trim() === '') {
+        throw new Error(`Frame ${index + 1} has no id.`)
+      }
+      if (frameIds.has(f.id)) throw new Error(`Duplicate frame id \"${f.id}\".`)
+      frameIds.add(f.id)
+      if (f.jointId !== null && (typeof f.jointId !== 'string' || !ids.has(f.jointId))) {
+        throw new Error(`Frame ${f.id} is attached to an unknown joint.`)
+      }
+      if (f.jointId === null) baseCount++
+      else {
+        if (seenJointIds.has(f.jointId)) {
+          throw new Error(`Joint \"${f.jointId}\" has more than one frame.`)
+        }
+        seenJointIds.add(f.jointId)
+      }
+      if (!isVec3(f.position)) throw new Error(`Frame ${f.id} has an invalid position.`)
+      if (!isVec3(f.rpy)) throw new Error(`Frame ${f.id} has an invalid rotation.`)
+      return {
+        id: f.id,
+        jointId: f.jointId as string | null,
+        position: f.position,
+        rpy: f.rpy,
+      }
+    })
+    if (baseCount !== 1) throw new Error('Project needs exactly one base frame (F0).')
+    for (const j of joints) {
+      if (!seenJointIds.has(j.id)) throw new Error(`Joint \"${j.id}\" has no frame.`)
+    }
+    frames = parsed
+  }
+
+  let frame0: Frame0Pose | undefined
+  if (obj.frame0 !== undefined) {
+    if (!obj.frame0 || typeof obj.frame0 !== 'object') {
+      throw new Error('Frame 0 is invalid.')
+    }
+    const raw0 = obj.frame0 as Record<string, unknown>
+    if (!isVec3(raw0.position) || !isVec3(raw0.rpy)) {
+      throw new Error('Frame 0 has an invalid pose.')
+    }
+    frame0 = { position: raw0.position, rpy: raw0.rpy }
+  }
+
+  const parsedProject = frame0
+    ? { ...projectBase, links, frames, frame0 }
+    : { ...projectBase, links, frames }
+  return normalizeLinkMounts(parsedProject)
 }

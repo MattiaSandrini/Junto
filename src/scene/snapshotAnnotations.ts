@@ -12,6 +12,8 @@ import {
   type Project,
   type SketchPose,
 } from '../domain/sketch'
+import { frameLabel } from '../domain/frames'
+import { linkLabel } from '../ui/format'
 
 export interface ScreenPoint {
   x: number
@@ -648,7 +650,8 @@ export function drawSnapshotAnnotations(
     if (!m) return
     const start = originOf(m)
     const end = transformPoint(m, [0, 0, link.length])
-    const label = compact ? `L${i + 1}` : `L${i + 1} = ${fmtNum(link.length, 2)}`
+    const symbol = linkLabel(i + 1)
+    const label = compact ? symbol : `${symbol} = ${fmtNum(link.length, 2)}`
     drawLink(ctx, project, start, end, label, scale, labels, compact)
   })
 
@@ -656,12 +659,12 @@ export function drawSnapshotAnnotations(
   const baseCoincident =
     firstOrigin !== null && Math.hypot(firstOrigin[0], firstOrigin[1], firstOrigin[2]) < 0.02
   if (!baseCoincident) {
-    drawFrame(ctx, IDENTITY_MAT, 'F0', project, scale, axisLen, names, centerScreen, compact)
+    drawFrame(ctx, IDENTITY_MAT, frameLabel(0), project, scale, axisLen, names, centerScreen, compact)
   }
   fk.joints.forEach((jp, i) => {
-    drawFrame(ctx, jp.distal, `F${i + 1}`, project, scale, axisLen, names, centerScreen, compact)
+    drawFrame(ctx, jp.distal, frameLabel(i + 1), project, scale, axisLen, names, centerScreen, compact)
   })
-  drawFrame(ctx, fk.ee, 'F_EE', project, scale, axisLen, names, centerScreen, compact)
+  drawFrame(ctx, fk.ee, 'F_e', project, scale, axisLen, names, centerScreen, compact)
 
   projectData.joints.forEach((joint, i) => {
     const jp = fk.joints[i]
@@ -853,7 +856,7 @@ function drawCompactTable(
   const baseFont = 15.5 * scale
 
   const linkItems: Item[] = project.links.map((link, i) => ({
-    text: `L${i + 1} = ${fmtNum(link.length, 2)}`,
+    text: `${linkLabel(i + 1)} = ${fmtNum(link.length, 2)}`,
     color: LINK_COLOR,
   }))
   const jointItems: Item[] = project.joints.map((joint, i) => {
@@ -865,7 +868,7 @@ function drawCompactTable(
     return { text: `d${i + 1} = ${sign}${fmtNum(Math.abs(v), 2)}`, color: PRI_COLOR }
   })
   const frameItems: Item[] = [
-    { text: 'F0 base · F1…Fn joints · F_EE tool', color: '#475569' },
+    { text: 'F_b base · F₁…Fₙ joints · F_e tool', color: '#475569' },
     { text: 'x red · y green · z blue', color: '#475569' },
   ]
 
