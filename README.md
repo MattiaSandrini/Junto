@@ -154,6 +154,33 @@ round-trips, attachment rules, frame validation and DH extraction on all presets
 React 19 · TypeScript 7 · Vite · three.js with `@react-three/fiber` and `drei` · Zustand ·
 Vitest. Fonts: Source Serif 4 (headings), Archivo (labels), JetBrains Mono (data).
 
+## Deployment
+
+The site is a static build (`dist/`) meant to be served by **Cloudflare Pages**:
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | React (Vite) |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Node.js | 22 (from `.nvmrc`) |
+
+`public/_headers` ships security headers with the build: a strict Content Security Policy
+(`default-src 'self'`, no external origins), `X-Content-Type-Options`, `X-Frame-Options`,
+`Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, HSTS, plus long
+immutable caching for the hashed `/assets/*` bundle and a 30-day cache for `/fonts/*`.
+
+## Privacy
+
+No accounts, no analytics, no cookies, no third-party requests: the app is fully
+client-side and stores the current project only in `localStorage` of your browser.
+
+## Third-party assets
+
+The three fonts (Source Serif 4, Archivo, JetBrains Mono) are redistributed under the SIL
+Open Font License 1.1; license texts are in `public/fonts/licenses/`. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the full list.
+
 ## Roadmap
 
 - [ ] Cloudflare Pages deployment at `junto.sandrini.cc`
