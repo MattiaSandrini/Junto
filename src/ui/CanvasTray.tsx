@@ -179,7 +179,7 @@ export function CanvasTray() {
     return (
       <div className="canvas-tray" aria-label="Tool inspector">
         <div className="tray-id">
-          <span className="tray-badge tool">E</span>
+          <span className="tray-badge tool">EE</span>
           <div className="tray-name">
             <b>Tool</b>
             <span>F_e · end effector</span>
