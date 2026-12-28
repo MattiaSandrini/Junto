@@ -18,21 +18,25 @@ from joints and links, then assign the reference frames yourself and derive the 
   accepts one child joint, and the base accepts either only while empty. Occupied faces
   say so in the context menu.
 - **Links are explicit placed beams** (default length 0.4, minimum 0.05; numeric lengths
-  are editable in the selection HUD via the *Numeric* toggle, symbolic `Lᵢ` is shown by
-  default) mounted on their support joint or the base. A link starts at the support
+  are editable in the right-hand Inspector via the *Numeric* toggle, symbolic `Lᵢ` is shown
+  by default) mounted on their support joint or the base. A link starts at the support
   joint origin: the clicked face only sets its direction, so `link.length` is the true
   joint-to-joint distance; its far end and side are valid attach surfaces for the next
   joint.
 - Select a joint to orient it with the on-object RGB rotation rings or the `RX°/RY°/RZ°`
-  fields in the bottom selection HUD. Delete removes the selected joint or link.
+  fields in the right-hand Inspector. Delete removes the selected joint or link.
 - **End effector**: violet C-shaped gripper placed from the context menu on a free
   terminal link end or on the rail end of the last prismatic joint.
-- **Drive HUD** (right): θ/d rows with editable numeric inputs and clamped sliders
-  (revolute ±180°, prismatic ±rail travel), with a Reset that only zeroes `q`.
-- **Structure HUD** (left): Joints and Links as separate sections, labeled `J₁…Jₙ` / `L₁…Lₙ`, with support endpoint
-  details for each link.
-- **View dock** (bottom-right): light 3D ViewCube with clickable faces/edges/corners, an
-  **Iso** button and **Snapshot**.
+- **Studio rails layout**: left rail with **Model** (Structure) and **Drive**, central
+  canvas, right rail with the **Inspector** and quick-action shortcuts.
+  - Structure: Joints, Links and End effector as separate sections, labeled
+    `J₁…Jₙ` / `L₁…Lₙ`, with support endpoint details for each link.
+  - Drive: θ/d rows with editable numeric inputs and clamped sliders (revolute ±180°,
+    prismatic ±rail travel), with a Reset that only zeroes `q`.
+  - Inspector: selected joint/link/EE properties, axis orientation `RX°/RY°/RZ°`, link
+    length, and Remove.
+- **View cluster** (top-right of canvas): light 3D ViewCube with clickable
+  faces/edges/corners, an **Iso** button and **Snapshot**.
 - **Snapshot**: white-background snapshot with a *Kinematic schematic* overlay — RGB
   frame triads, double-headed revolute arcs and prismatic arrows, double-arrow link
   dimensions, and a legend bar. Dense chains automatically switch to a compact export:
@@ -43,15 +47,15 @@ from joints and links, then assign the reference frames yourself and derive the 
 
 ### Module 2 — Frames Lab
 The lab is a two-phase exercise: **place first, check later**.
-- **Placement phase (default)** — the Frames HUD lists the anchored `F_b` reference on
-  the base plate first, then the editable `F₀` DH base frame on joint 1, one frame per
-  joint (`F₁ … Fₙ`) and the anchored `F_e` tool reference with neutral state: no validation marks,
-  no DH parameters, no matrix or solution are shown while you position frames.
+- **Placement phase (default)** — the Frames rail on the left lists the anchored `F_b`
+  reference on the base plate first, then the editable `F₀` DH base frame on joint 1, one
+  frame per joint (`F₁ … Fₙ`) and the anchored `F_e` tool reference with neutral state: no
+  validation marks, no DH parameters, no matrix or solution are shown while you position frames.
 - **Frame editing**: select a frame in the list or in the 3D scene; edit local
-  position and RPY in the bottom editor or drag the RGB orientation rings (5° steps).
-  Frames are attached to their joint's distal frame, so they follow the robot as you
-  drive it.
-- **DH check**: when all frames are placed, press **DH check** in the DH panel. Only
+  position and RPY in the right-rail frame editor under the DH table, or drag the RGB
+  orientation rings (5° steps). Frames are attached to their joint's distal frame, so
+  they follow the robot as you drive it.
+- **DH check**: when all frames are placed, press **DH check** in the right-rail DH panel. Only
   then the frames are validated rule by rule and the table is built:
   - standard: `z_k` on joint `k+1` axis in the same positive direction as the joint,
     `z_n` on the last joint axis, `x_i ⟂ z_{i-1}`, `x_i ⟂ z_i`, origin on the common

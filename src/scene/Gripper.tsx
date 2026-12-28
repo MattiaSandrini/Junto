@@ -63,7 +63,7 @@ export function Gripper({
               roughness={neutral ? 0.65 : 0.35}
               metalness={neutral ? 0.05 : 0.2}
               transparent={neutral}
-              opacity={neutral ? 0.3 : 1}
+              opacity={neutral ? 0.36 : 1}
               depthWrite={!neutral}
               side={neutral ? DoubleSide : FrontSide}
             />

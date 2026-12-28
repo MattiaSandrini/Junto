@@ -55,13 +55,13 @@ export function FramesHud() {
   }
 
   return (
-    <section className="hud frames-hud">
+    <section className="rail-section frames-hud">
       <div className="panel-head">
         <h2>Frames</h2>
         <span className="frames-head-right">
           <span className="frames-count">
             {framesChecked
-              ? `${analysis.validCount}/${analysis.validCount + analysis.invalidCount} valid`
+              ? `${analysis.validCount}/${analysis.validCount + analysis.invalidCount} DH frames`
               : 'not checked'}
           </span>
           <button
@@ -111,7 +111,7 @@ export function FramesHud() {
                 onClick={() => selectFrame(DH_BASE_FRAME_ID)}
               >
                 <span className="frame-name"><FrameName label={status.label} /></span>
-                <span className="frame-desc">DH base · {jointLabel(1)} axis</span>
+                <span className="frame-desc">DH base on {jointLabel(1)} axis</span>
                 <span className={`frame-state ${stateClass}`}>
                   {!framesChecked ? '·' : status.valid ? '✓' : '!'}
                 </span>

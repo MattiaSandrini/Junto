@@ -53,9 +53,11 @@ export function CameraRig() {
   const project = useAppStore((s) => s.project)
   const q = useAppStore((s) => s.q)
   const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
   const rawControls = useThree((s) => s.controls)
   const controls = rawControls as unknown as ControlsLike | null
   const lastNonce = useRef(0)
+  const initialFit = useRef(false)
   const anim = useRef<{
     fromPos: Vector3
     toPos: Vector3
@@ -70,7 +72,8 @@ export function CameraRig() {
     lastNonce.current = viewRequest.nonce
     const { center, radius } = modelBounds(project, q)
     const target = new Vector3(center[0], center[2], -center[1])
-    const dist = radius * 2.5 + 0.6
+    const aspect = Math.max(0.2, size.width / Math.max(1, size.height))
+    const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect)
     const { phi, theta } = VIEW_ANGLES[viewRequest.view]
     const offset = new Vector3(
       Math.sin(phi) * Math.sin(theta),
@@ -84,7 +87,30 @@ export function CameraRig() {
       toTarget: target,
       start: performance.now(),
     }
-  }, [viewRequest, project, q, camera, controls])
+  }, [viewRequest, project, q, camera, controls, size])
+
+  useEffect(() => {
+    if (initialFit.current || !controls) return
+    const frame = requestAnimationFrame(() => {
+      if (initialFit.current) return
+      if (size.width < 2 || size.height < 2) return
+      initialFit.current = true
+      const { center, radius } = modelBounds(project, q)
+      const target = new Vector3(center[0], center[2], -center[1])
+      const aspect = Math.max(0.2, size.width / Math.max(1, size.height))
+      const dist = (radius * 2.8 + 0.7) * Math.max(1, 0.98 / aspect)
+      const { phi, theta } = VIEW_ANGLES.iso
+      const offset = new Vector3(
+        Math.sin(phi) * Math.sin(theta),
+        Math.cos(phi),
+        Math.sin(phi) * Math.cos(theta),
+      ).multiplyScalar(dist)
+      camera.position.copy(target).add(offset)
+      controls.target.copy(target)
+      controls.update()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [controls, project, q, camera, size])
 
   useFrame(() => {
     const a = anim.current

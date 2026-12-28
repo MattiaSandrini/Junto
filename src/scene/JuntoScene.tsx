@@ -152,7 +152,7 @@ export function JuntoScene() {
       {/* Floor grid on the base plane, just under the base plate */}
       <gridHelper
         name="junto-export-hide"
-        args={[12, 24, '#4a5160', '#2a303b']}
+        args={[12, 24, '#37525C', '#223A43']}
         rotation={[Math.PI / 2, 0, 0]}
         position={[0, 0, -0.062]}
       />

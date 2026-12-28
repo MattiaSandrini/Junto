@@ -103,7 +103,7 @@ export function LinkVisual({
           roughness={neutral ? 0.65 : 0.45}
           metalness={neutral ? 0.05 : 0.15}
           transparent={neutral}
-          opacity={neutral ? 0.3 : 1}
+          opacity={neutral ? 0.36 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -127,7 +127,7 @@ export function LinkVisual({
           roughness={neutral ? 0.65 : 0.45}
           metalness={neutral ? 0.05 : 0.15}
           transparent={neutral}
-          opacity={neutral ? 0.3 : 1}
+          opacity={neutral ? 0.36 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -142,7 +142,7 @@ export function LinkVisual({
           roughness={neutral ? 0.65 : 0.45}
           metalness={neutral ? 0.05 : 0.15}
           transparent={neutral}
-          opacity={neutral ? 0.3 : 1}
+          opacity={neutral ? 0.36 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />

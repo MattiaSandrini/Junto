@@ -52,6 +52,28 @@ function useKeyboardShortcuts() {
   }, [])
 }
 
+function QuickActions() {
+  return (
+    <section className="rail-section quick-actions">
+      <div className="panel-head">
+        <h2>Shortcuts</h2>
+      </div>
+      <div className="shortcut-row">
+        <span>Remove selected</span>
+        <span className="kbd">Del</span>
+      </div>
+      <div className="shortcut-row">
+        <span>Reset view</span>
+        <span className="kbd">Home</span>
+      </div>
+      <div className="shortcut-row">
+        <span>Add on surface</span>
+        <span className="kbd">Right-click</span>
+      </div>
+    </section>
+  )
+}
+
 export default function App() {
   useKeyboardShortcuts()
   const activeTab = useAppStore((s) => s.activeTab)
@@ -59,7 +81,25 @@ export default function App() {
   return (
     <div className="app">
       <TopBar />
-      <div className="workspace">
+      <div className={`workspace workspace-${activeTab}`}>
+        <aside
+          className="rail rail-left"
+          aria-label={activeTab === 'builder' ? 'Model and drive' : 'Frames'}
+        >
+          {activeTab === 'builder' ? (
+            <>
+              <StructureHud />
+              <div className="rail-divider" />
+              <DriveHud />
+            </>
+          ) : (
+            <>
+              <FramesHud />
+              <div className="rail-foot">Click a frame to edit. The eye toggles visibility.</div>
+            </>
+          )}
+        </aside>
+
         <main
           id="workspace-view"
           className="viewport"
@@ -78,9 +118,9 @@ export default function App() {
               else s.selectJoint(null)
             }}
           >
-            <color attach="background" args={['#101216']} />
-            <ambientLight intensity={0.55} />
-            <directionalLight position={[4, 7, 3]} intensity={1.5} />
+            <color attach="background" args={['#10232B']} />
+            <ambientLight intensity={0.62} />
+            <directionalLight position={[4, 7, 3]} intensity={1.65} />
             <directionalLight position={[-3, 2, -4]} intensity={0.45} />
             <JuntoScene />
             <CameraRig />
@@ -90,22 +130,32 @@ export default function App() {
           </Canvas>
           <ViewOptions />
           {activeTab === 'builder' ? (
-            <>
-              <DriveHud />
-              <StructureHud />
-              <Inspector />
-              <div className="canvas-hint">Right-click a face to add the next joint or link</div>
-            </>
+            <div className="canvas-hint">Right-click a face to add the next joint or link</div>
           ) : (
             <>
               <AxisLegend />
-              <FramesHud />
-              <DhPanel />
-              <FrameEditor />
+              <div className="canvas-hint">Select a frame, then drag the rings to rotate it</div>
             </>
           )}
           <ContextMenu />
         </main>
+
+        <aside
+          className="rail rail-right"
+          aria-label={activeTab === 'builder' ? 'Inspector' : 'DH table and frame editor'}
+        >
+          {activeTab === 'builder' ? (
+            <>
+              <Inspector />
+              <QuickActions />
+            </>
+          ) : (
+            <>
+              <DhPanel />
+              <FrameEditor />
+            </>
+          )}
+        </aside>
       </div>
     </div>
   )

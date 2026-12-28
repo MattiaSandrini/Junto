@@ -72,7 +72,7 @@ export function ContextMenu() {
     >
       <div className="context-title">
         {t.label}
-        {t.surface ? ` · ${t.surface}` : ''}
+        {t.surface ? `, ${t.surface}` : ''}
       </div>
       {showJoints && (
         <>

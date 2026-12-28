@@ -64,7 +64,6 @@ export function TopBar() {
     <header className="topbar">
       <div className="brand">
         <span className="brand-name">Junto</span>
-        <span className="brand-sub">Denavit–Hartenberg lab</span>
       </div>
 
       <nav className="tabs" role="tablist" aria-label="Workspace">

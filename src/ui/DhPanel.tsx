@@ -38,7 +38,7 @@ export function DhPanel() {
     analysis.cumulativeResidualAngle < 1e-6
 
   return (
-    <section className="hud dh-hud">
+    <section className="rail-section dh-hud">
       <div className="panel-head">
         <h2>DH table</h2>
       </div>

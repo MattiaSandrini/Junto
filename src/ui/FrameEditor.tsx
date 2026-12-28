@@ -26,7 +26,16 @@ export function FrameEditor() {
       ? analysis.frame0
       : analysis.frames.find((f) => f.frame.id === frameId)
     : undefined
-  if (!status) return null
+  if (!status) {
+    return (
+      <section className="rail-section frame-editor">
+        <div className="panel-head">
+          <h2>Selected frame</h2>
+        </div>
+        <p className="rail-empty">Select a frame in the list or in the viewport to edit it.</p>
+      </section>
+    )
+  }
   const frame = status.frame
   const isFrame0 = frame.id === DH_BASE_FRAME_ID
 
@@ -49,7 +58,7 @@ export function FrameEditor() {
       : 'Invalid'
 
   return (
-    <section className="frame-editor">
+    <section className="rail-section frame-editor">
       <div className="frame-editor-head">
         <div className="selection-id">
           <span className="badge frame"><FrameName label={status.label} /></span>
@@ -71,7 +80,7 @@ export function FrameEditor() {
 
       <div className="frame-editor-grid">
         <div className="frame-field-group">
-          <span className="selection-label">Position · local (m)</span>
+          <span className="selection-label">Position, local (m)</span>
           <div className="vec3">
             {POSITION_FIELDS.map((label, i) => (
               <label key={label} className="field">
@@ -117,7 +126,7 @@ export function FrameEditor() {
       <div className="frame-rules">
         {!framesChecked ? (
           <span className="rule note">
-            Not checked yet · place the frames, then run DH check
+            Not checked yet. Place the frames, then run DH check.
           </span>
         ) : status.rules.length === 0 ? (
           <span className="rule ok">✓ No DH rules apply to F₀</span>

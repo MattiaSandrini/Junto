@@ -30,11 +30,11 @@ export function BasePlate({
       >
         <cylinderGeometry args={[0.3, 0.34, 0.06, 40, 1, true]} />
         <meshStandardMaterial
-          color={neutral ? '#465060' : '#232830'}
+          color={neutral ? '#6F838B' : '#2B3A41'}
           roughness={neutral ? 0.7 : 0.6}
           metalness={neutral ? 0.05 : 0.2}
           transparent={neutral}
-          opacity={neutral ? 0.3 : 1}
+          opacity={neutral ? 0.34 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -51,13 +51,13 @@ export function BasePlate({
       >
         <circleGeometry args={[0.3, 40]} />
         <meshStandardMaterial
-          color={neutral ? '#465060' : lit ? HIGHLIGHT : '#232830'}
+          color={neutral ? '#6F838B' : lit ? HIGHLIGHT : '#34454D'}
           emissive={neutral ? '#000000' : HIGHLIGHT}
           emissiveIntensity={neutral ? 0 : lit ? 0.45 : 0}
           roughness={neutral ? 0.7 : 0.6}
           metalness={neutral ? 0.05 : 0.2}
           transparent={neutral}
-          opacity={neutral ? 0.28 : 1}
+          opacity={neutral ? 0.32 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />
@@ -65,11 +65,11 @@ export function BasePlate({
       <mesh raycast={disableRaycast} position={[0, 0, -0.06]} rotation={[Math.PI, 0, 0]} onClick={onClick}>
         <circleGeometry args={[0.34, 40]} />
         <meshStandardMaterial
-          color={neutral ? '#465060' : '#1b1f26'}
+          color={neutral ? '#6F838B' : '#223037'}
           roughness={neutral ? 0.7 : 0.6}
           metalness={neutral ? 0.05 : 0.2}
           transparent={neutral}
-          opacity={neutral ? 0.26 : 1}
+          opacity={neutral ? 0.3 : 1}
           depthWrite={!neutral}
           side={DoubleSide}
         />

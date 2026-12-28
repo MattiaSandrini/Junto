@@ -36,7 +36,7 @@ const NEUTRAL = {
   roughness: 0.7,
   metalness: 0.05,
   transparent: true,
-  opacity: 0.3,
+  opacity: 0.36,
   depthWrite: false,
 } as const
 

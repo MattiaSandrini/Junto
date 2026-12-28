@@ -16,7 +16,14 @@ export function StructureHud() {
   const linkCount = project.links.length
 
   return (
-    <aside className="hud structure-hud">
+    <section className="rail-section structure-hud">
+      <div className="rail-title">
+        <h2>Model</h2>
+        <span className="rail-count">
+          {jointCount} {jointCount === 1 ? 'joint' : 'joints'}, {linkCount}{' '}
+          {linkCount === 1 ? 'link' : 'links'}
+        </span>
+      </div>
       <section className="hud-group">
         <div className="panel-head">
           <h2>Joints</h2>
@@ -149,6 +156,6 @@ export function StructureHud() {
           </section>
         </>
       )}
-    </aside>
+    </section>
   )
 }

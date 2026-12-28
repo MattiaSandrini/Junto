@@ -4,11 +4,10 @@ export function ViewOptions() {
   const setView = useAppStore((s) => s.setView)
   const requestSnapshot = useAppStore((s) => s.requestSnapshot)
   return (
-    <div className="view-dock">
-      <span className="view-dock-title">View</span>
-      <div className="view-actions">
+    <div className="view-cluster">
+      <div className="view-cluster-actions">
         <button
-          className="view-icon-btn"
+          className="view-cluster-btn"
           type="button"
           title="Isometric view (Home)"
           aria-label="Isometric view"
@@ -22,7 +21,7 @@ export function ViewOptions() {
           <span>Iso</span>
         </button>
         <button
-          className="view-icon-btn"
+          className="view-cluster-btn"
           type="button"
           title="Save snapshot (white background)"
           aria-label="Save snapshot"
@@ -35,6 +34,7 @@ export function ViewOptions() {
           <span>Snapshot</span>
         </button>
       </div>
+      <span className="view-cube-slot" aria-hidden="true" />
     </div>
   )
 }

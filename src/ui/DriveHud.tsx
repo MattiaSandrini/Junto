@@ -10,7 +10,7 @@ export function DriveHud() {
   const resetQ = useAppStore((s) => s.resetQ)
 
   return (
-    <section className="hud drive-hud">
+    <section className="rail-section drive-hud">
       <div className="panel-head">
         <h2>Drive</h2>
         <button className="btn small" type="button" onClick={resetQ}>
