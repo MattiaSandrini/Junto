@@ -1,12 +1,9 @@
 import { useMemo } from 'react'
-import { DoubleSide, FrontSide, Mesh, Quaternion, Vector3 } from 'three'
+import { DoubleSide, FrontSide, Quaternion, Vector3 } from 'three'
 import type { Vec3 } from '../domain/math'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { PoseProp } from './transform'
-
-/** Default mesh raycast, restored when leaving Frames Lab. */
-const DEFAULT_RAYCAST = Mesh.prototype.raycast
-const NO_RAYCAST = () => null
+import { DEFAULT_RAYCAST, NO_RAYCAST } from './raycast'
 
 const GRIPPER_PARTS: { position: [number, number, number]; size: [number, number, number] }[] = [
   { position: [-0.015, 0, 0], size: [0.04, 0.18, 0.06] },

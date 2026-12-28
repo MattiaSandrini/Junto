@@ -1,11 +1,8 @@
 import { useState } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
-import { DoubleSide, Mesh } from 'three'
+import { DoubleSide } from 'three'
 import { HIGHLIGHT } from './helpers'
-
-/** Default mesh raycast, restored when leaving Frames Lab. */
-const DEFAULT_RAYCAST = Mesh.prototype.raycast
-const NO_RAYCAST = () => null
+import { DEFAULT_RAYCAST, NO_RAYCAST } from './raycast'
 
 export function BasePlate({
   activeSurface,

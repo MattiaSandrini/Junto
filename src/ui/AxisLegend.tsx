@@ -1,7 +1,4 @@
-/**
- * Fixed screen-space color key for the RGB axis convention (X red, Y green,
- * Z blue). It replaces per-frame X/Y/Z letters in the 3D viewport.
- */
+/** Fixed screen-space color key for the RGB axis convention (X red, Y green, Z blue). */
 export function AxisLegend() {
   return (
     <div

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
-import { DoubleSide, FrontSide, Mesh, type Group } from 'three'
+import { DoubleSide, FrontSide, type Group } from 'three'
 import type { Joint } from '../domain/sketch'
+import { DEFAULT_RAYCAST, NO_RAYCAST } from './raycast'
 import {
   prismaticFace,
   revoluteCap,
@@ -15,10 +16,6 @@ import {
 import type { Vec3 } from '../domain/math'
 import { axisLabel, HIGHLIGHT, localPoint, type MenuOpener } from './helpers'
 import type { PoseProp } from './transform'
-
-/** Default mesh raycast, restored when leaving Frames Lab. */
-const DEFAULT_RAYCAST = Mesh.prototype.raycast
-const NO_RAYCAST = () => null
 
 const PRISMATIC_FACES = ['+X', '−X', '+Y', '−Y', '+Z', '−Z'] as const
 const RAIL_RADIUS = 0.024

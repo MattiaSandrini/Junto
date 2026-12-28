@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
-import { DoubleSide, Mesh, type Group } from 'three'
+import { DoubleSide, type Group } from 'three'
 import type { Link } from '../domain/sketch'
 import {
   linkEndSurface,
@@ -20,10 +20,7 @@ import {
 } from '../domain/math'
 import { HIGHLIGHT, localPoint, type MenuOpener } from './helpers'
 import type { PoseProp } from './transform'
-
-/** Default mesh raycast, restored when leaving Frames Lab. */
-const DEFAULT_RAYCAST = Mesh.prototype.raycast
-const NO_RAYCAST = () => null
+import { DEFAULT_RAYCAST, NO_RAYCAST } from './raycast'
 
 export function LinkVisual({
   link,

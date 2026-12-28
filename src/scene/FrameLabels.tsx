@@ -12,7 +12,6 @@ export interface FrameLabelItem {
   selected: boolean
   invalid: boolean
   reference?: boolean
-  implicit?: boolean
 }
 
 const point = new Vector3()
@@ -66,7 +65,6 @@ export function FrameLabels({ labels }: { labels: FrameLabelItem[] }) {
         item.selected ? 'selected' : '',
         item.invalid ? 'invalid' : '',
         item.reference ? 'reference' : '',
-        item.implicit ? 'implicit' : '',
       ]
         .filter(Boolean)
         .join(' ')

@@ -15,7 +15,6 @@ export function FrameVisual({
   checked,
   invalid,
   reference,
-  implicit,
   order = 0,
   axisLabels,
   onSelect,
@@ -25,8 +24,6 @@ export function FrameVisual({
   checked: boolean
   invalid: boolean
   reference?: boolean
-  /** Implicit DH frame 0 anchored to the first joint. */
-  implicit?: boolean
   /** Deterministic draw order for axes (higher wins on overlaps). */
   order?: number
   /** Optional per-axis labels (local X/Y/Z), e.g. N/S/A on the tool frame. */
@@ -54,9 +51,7 @@ export function FrameVisual({
     [],
   )
 
-  const dotColor = implicit
-    ? '#cbd5e1'
-    : reference
+  const dotColor = reference
     ? '#d96bff'
     : pressed
       ? '#ffffff'
@@ -75,7 +70,7 @@ export function FrameVisual({
     <group position={pose.position} quaternion={pose.quaternion}>
       <AxesTriad
         pose={IDENTITY_POSE}
-        length={implicit ? 0.18 : reference ? 0.16 : selected ? 0.26 : 0.21}
+        length={reference ? 0.16 : selected ? 0.26 : 0.21}
         renderOrder={order}
         depthTest={false}
         labels={axisLabels}
