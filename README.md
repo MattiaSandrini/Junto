@@ -103,7 +103,8 @@ Selection is cleared automatically before the export.
 
 The UI follows the *Foglio* direction: paper background, ink serif headings, sans labels,
 mono data and a single red accent. `View` switches between **Isometric, Top, Bottom, Right,
-Left**. Desktop-first, keyboard-friendly, zero backend.
+Left**. A three-step quick tour runs once on first visit and can be replayed from
+`⋯ → Tour`. Desktop-first, keyboard-friendly, zero backend.
 
 ## Conventions
 

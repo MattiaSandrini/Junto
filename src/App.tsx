@@ -12,6 +12,7 @@ import { SelectionPanel } from './ui/SelectionPanel'
 import { DrivesPanel } from './ui/DrivesPanel'
 import { FrameInspector } from './ui/FrameInspector'
 import { FramesMargin } from './ui/FramesMargin'
+import { OnboardingTour } from './ui/OnboardingTour'
 
 function isTypingTarget(el: HTMLElement | null): boolean {
   if (!el) return false
@@ -116,6 +117,8 @@ export default function App() {
 
         <ContextMenu />
       </main>
+
+      <OnboardingTour />
 
       <footer className="fg-foot">
         <a

@@ -41,7 +41,6 @@ interface AppState {
   framesChecked: boolean
   /** Rotate tool: show the orientation rings by default. */
   showFrameRings: boolean
-  /** Show numeric link lengths instead of symbolic L_i labels (off by default). */
   /** Frames hidden from the 3D viewport only (DH computation unchanged). */
   hiddenFrameIds: string[]
   selection: Selection | null
@@ -49,6 +48,8 @@ interface AppState {
   viewRequest: { view: ViewName; nonce: number } | null
   snapshotNonce: number
   snapshotMode: 'all' | 'ends'
+  /** Incremented to reopen the onboarding tour from the header menu. */
+  tourNonce: number
   setActiveTab: (tab: ActiveTab) => void
   checkFrames: () => void
   toggleFrameRings: () => void
@@ -80,6 +81,7 @@ interface AppState {
   setProject: (project: Project) => void
   setView: (view: ViewName) => void
   requestSnapshot: (mode?: 'all' | 'ends') => void
+  requestTour: () => void
 }
 
 const stored = loadStored()
@@ -140,6 +142,7 @@ export const useAppStore = create<AppState>((set) => ({
   viewRequest: null,
   snapshotNonce: 0,
   snapshotMode: 'all',
+  tourNonce: 0,
 
   setActiveTab: (tab) =>
     set((state) => ({
@@ -439,6 +442,7 @@ export const useAppStore = create<AppState>((set) => ({
       selection: null,
       contextMenu: null,
     })),
+  requestTour: () => set((state) => ({ tourNonce: state.tourNonce + 1 })),
 }))
 
 useAppStore.subscribe((state) => {

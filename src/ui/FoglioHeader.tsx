@@ -33,6 +33,7 @@ export function FoglioHeader() {
   const setActiveTab = useAppStore((s) => s.setActiveTab)
   const requestSnapshot = useAppStore((s) => s.requestSnapshot)
   const setView = useAppStore((s) => s.setView)
+  const requestTour = useAppStore((s) => s.requestTour)
   const fileRef = useRef<HTMLInputElement>(null)
   const [projectMenu, setProjectMenu] = useState(false)
   const [viewMenu, setViewMenu] = useState(false)
@@ -247,6 +248,18 @@ export function FoglioHeader() {
               onClick={() => fileRef.current?.click()}
             >
               Import
+            </button>
+            <div className="sep" />
+            <div className="fg-menu-lbl">Help</div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                requestTour()
+                setProjectMenu(false)
+              }}
+            >
+              Tour
             </button>
             <div className="sep" />
             <button
