@@ -138,7 +138,7 @@ export const useAppStore = create<AppState>((set) => ({
   framesChecked: false,
   showFrameRings: true,
   hiddenFrameIds: [],
-  selection: firstJointSelection(initial.project),
+  selection: null,
   contextMenu: null,
   viewRequest: null,
   snapshotNonce: 0,

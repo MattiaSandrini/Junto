@@ -85,6 +85,14 @@ export function OnboardingTour() {
             left: Math.round(clamp(r.right + 14, 56, vw - 56 - CARD_WIDTH)),
             top: Math.round(clamp(r.top, 90, vh - 170)),
           })
+        } else if (step === 3) {
+          // The last step points at ⋯: keep the card in the bottom-right corner
+          // so the dropdown menu that opens under ⋯ never lands on it.
+          const cardHeight = cardRef.current?.offsetHeight ?? 230
+          setPos({
+            left: Math.round(vw - 56 - CARD_WIDTH),
+            top: Math.round(vh - 56 - cardHeight),
+          })
         } else {
           // Keep clear of the header's bottom rule (header ends at y = 96).
           setPos({
