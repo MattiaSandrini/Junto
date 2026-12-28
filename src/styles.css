@@ -2923,9 +2923,10 @@ input[type='range'] {
 
 .canvas-sheet {
   position: absolute;
-  left: 282px;
+  left: 50%;
   right: auto;
-  width: min(700px, calc(100% - 302px));
+  transform: translateX(-50%);
+  width: min(700px, calc(100% - 40px));
   bottom: 20px;
   height: 252px;
   z-index: 10;
@@ -3193,6 +3194,7 @@ input[type='range'] {
   .app-canvas .canvas-sheet {
     left: 16px;
     right: 20px;
+    transform: none;
     width: auto;
     height: 236px;
     grid-template-columns: minmax(0, 1fr) 270px;
@@ -3259,6 +3261,7 @@ input[type='range'] {
   .app-canvas .canvas-sheet {
     left: 10px;
     right: 10px;
+    transform: none;
     bottom: 10px;
     height: 260px;
     grid-template-columns: 1fr;
