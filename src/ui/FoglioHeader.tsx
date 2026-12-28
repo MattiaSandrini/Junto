@@ -9,6 +9,8 @@ const VIEWS: { id: ViewName; label: string }[] = [
   { id: 'iso', label: 'Isometric' },
   { id: 'top', label: 'Top' },
   { id: 'bottom', label: 'Bottom' },
+  { id: 'front', label: 'Front' },
+  { id: 'back', label: 'Back' },
   { id: 'right', label: 'Right' },
   { id: 'left', label: 'Left' },
 ]

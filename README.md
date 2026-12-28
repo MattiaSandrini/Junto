@@ -102,8 +102,8 @@ Selection is cleared automatically before the export.
 ### Interface
 
 The UI follows the *Foglio* direction: paper background, ink serif headings, sans labels,
-mono data and a single red accent. `View` switches between **Isometric, Top, Bottom, Right,
-Left**. First launch opens a small demo robot (two revolute joints and one prismatic, DH frames
+mono data and a single red accent. `View` switches between **Isometric, Top, Bottom, Front, Back,
+Right, Left**. First launch opens a small demo robot (two revolute joints and one prismatic, DH frames
 already placed) with a four-step quick tour that can be replayed from
 `⋯ → Tour`. Desktop-first: below 980 px wide the app shows a short notice pointing to a
 larger screen instead of the workspace. Zero backend.
