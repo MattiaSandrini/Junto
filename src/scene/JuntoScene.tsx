@@ -209,18 +209,21 @@ export function JuntoScene() {
           activeSurface={activeSurfaceFor(['joint', 'rail'], joint.id)}
           onSelect={() => selectJoint(joint.id)}
           onMenu={(x, y, hit, surface) => openJointMenu(index, joint, x, y, hit, surface)}
-          onRailMenu={(x, y, sign) =>
+          onRailMenu={(x, y, sign) => {
+            // The rail is fixed at the mount (proximal frame); children mount
+            // on the distal frame, which sits at local z = q.
+            const jointQ = q[joint.id] ?? 0
             openMenu(x, y, {
               kind: 'rail',
               label: jointLabel(index + 1),
               sourceId: joint.id,
               parentJointId: joint.id,
               parentIndex: index,
-              offset: [0, 0, sign * PRISMATIC_RAIL_HALF],
+              offset: [0, 0, sign * PRISMATIC_RAIL_HALF - jointQ],
               axis: [0, 0, sign],
               surface: sign > 0 ? 'rail +Z' : 'rail −Z',
             })
-          }
+          }}
         />
       ))}
 

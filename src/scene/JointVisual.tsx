@@ -13,7 +13,6 @@ import {
   REVOLUTE_HALF_HEIGHT,
   REVOLUTE_RADIUS,
 } from '../domain/attach'
-import type { Vec3 } from '../domain/math'
 import { axisLabel, HIGHLIGHT, localPoint, type MenuOpener } from './helpers'
 import { SCENE } from './palette'
 import type { PoseProp } from './transform'
@@ -110,13 +109,10 @@ export function JointVisual({
     event.nativeEvent.preventDefault()
     const p = localPoint(groupRef.current, event.point)
     if (!p) return
-    // The block is fixed at the joint mount; child attachments are expressed
-    // in the sliding (distal) frame, so subtract the current extension q.
-    const hit = prismaticFace(p)
-    const attachment = {
-      offset: [hit.offset[0], hit.offset[1], hit.offset[2] - q] as Vec3,
-      axis: hit.axis,
-    }
+    // The block is the sliding carriage: its center is the distal frame origin
+    // at local z = q, so hit points are expressed relative to that center.
+    const hit = prismaticFace([p[0], p[1], p[2] - q])
+    const attachment = { offset: hit.offset, axis: hit.axis }
     onMenu(
       event.nativeEvent.clientX,
       event.nativeEvent.clientY,
@@ -129,7 +125,7 @@ export function JointVisual({
     event.stopPropagation()
     const p = localPoint(groupRef.current, event.point)
     if (!p) return
-    const label = axisLabel(prismaticFace(p).axis)
+    const label = axisLabel(prismaticFace([p[0], p[1], p[2] - q]).axis)
     setHover((prev) => (prev === label ? prev : label))
   }
 
@@ -236,8 +232,8 @@ export function JointVisual({
   const blockColor = selected ? SCENE.accent : SCENE.jointBody
   return (
     <group ref={groupRef} position={pose.position} quaternion={pose.quaternion}>
-      {/* sliding axis/rail moves with the joint variable q; the block stays fixed */}
-      <group position={[0, 0, q]}>
+      {/* the rail is fixed at the mount; the block is the sliding carriage */}
+      <group>
         <mesh raycast={disableRaycast}
           rotation={[Math.PI / 2, 0, 0]}
           onClick={stopClick}
@@ -292,6 +288,8 @@ export function JointVisual({
           )
         })}
       </group>
+      {/* the block rides the rail: its center is the distal frame origin */}
+      <group position={[0, 0, q]}>
       <mesh raycast={disableRaycast}
         onClick={stopClick}
         onContextMenu={prismaticContext}
@@ -334,6 +332,7 @@ export function JointVisual({
           depthWrite={!neutral}
         />
       </mesh>
+      </group>
     </group>
   )
 }
