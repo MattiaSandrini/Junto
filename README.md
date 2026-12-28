@@ -1,16 +1,24 @@
-<h1><img src="docs/logo.svg" width="44" height="44" alt="Junto logo"> Junto</h1>
+<p align="center">
+  <img src="docs/logo.svg" width="96" height="96" alt="Junto logo">
+</p>
 
-**A hands-on 3D lab for learning the Denavit–Hartenberg convention.**
+<h1 align="center">Junto</h1>
+
+<p align="center">
+  <strong>A hands-on 3D lab for learning the Denavit–Hartenberg convention.</strong>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-informational.svg"></a>
+  <a href="https://www.typescriptlang.org/"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-3178c6.svg"></a>
+  <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-087ea4.svg"></a>
+  <a href="https://threejs.org/"><img alt="three.js r188" src="https://img.shields.io/badge/three.js-r188-000000.svg"></a>
+  <a href="https://vite.dev/"><img alt="Vite" src="https://img.shields.io/badge/bundled%20with-Vite-646cff.svg"></a>
+</p>
 
 *Junto* (from Italian «giunto» — joint; read /ˈdʒunto/) is a browser-based lab where you
 build a stylized serial robot from joints and links, assign the reference frames yourself,
 and let the tool check your work and derive the DH table.
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-informational.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev/)
-[![three.js](https://img.shields.io/badge/three.js-r188-000000.svg)](https://threejs.org/)
-[![Vite](https://img.shields.io/badge/bundled%20with-Vite-646cff.svg)](https://vite.dev/)
 
 ![Junto — Robot Builder](docs/screenshots/builder.webp)
 
