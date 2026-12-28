@@ -9,7 +9,7 @@ import { ContextMenu } from './ui/ContextMenu'
 import { ViewOptions } from './ui/ViewOptions'
 import { DhPanel } from './ui/DhPanel'
 import { AxisLegend } from './ui/AxisLegend'
-import { CanvasSpine } from './ui/CanvasSpine'
+import { ChainBox } from './ui/ChainBox'
 import { CanvasTray } from './ui/CanvasTray'
 import { CanvasFrameSpine, CanvasFrameEditor } from './ui/CanvasFrames'
 
@@ -95,7 +95,7 @@ export default function App() {
 
         {activeTab === 'builder' ? (
           <>
-            <CanvasSpine />
+            <ChainBox />
             <CanvasTray />
             <div className="canvas-hint">
               <span>
