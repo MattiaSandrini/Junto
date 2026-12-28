@@ -87,6 +87,19 @@ export function createPreset(name: PresetName): Project {
   }
 }
 
+/**
+ * Insert `joint` into the serial chain right after the joint at `parentIndex`
+ * (-1 attaches to the base frame, i.e. inserts at the front). Joints that
+ * follow the insertion point keep their local mount values and therefore
+ * become children of the new joint.
+ */
+export function insertJoint(project: Project, parentIndex: number, joint: Joint): Project {
+  const raw = parentIndex + 1
+  const index = Math.max(0, Math.min(project.joints.length, raw))
+  const joints = [...project.joints.slice(0, index), joint, ...project.joints.slice(index)]
+  return { ...project, joints }
+}
+
 export function nextJointId(project: Project): string {
   let n = 1
   while (project.joints.some((j) => j.id === `j${n}`)) n++

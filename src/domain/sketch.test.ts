@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createPreset,
+  insertJoint,
   parseProject,
   sketchFK,
   type Project,
@@ -109,6 +110,51 @@ describe('sketchFK', () => {
     expect(approxEqualVec(fk.joints[1].origin, [0, 0, 0.45], 1e-12)).toBe(true)
     expect(approxEqualVec(fk.joints[2].origin, [0.5, 0, 0.45], 1e-12)).toBe(true)
     expect(approxEqualVec(fk.eeOrigin, [0.95, 0, 0.45], 1e-12)).toBe(true)
+  })
+})
+
+
+describe('insertJoint', () => {
+  const mk = (id: string) => ({
+    id,
+    type: 'revolute' as const,
+    offset: [0, 0, 0] as Vec3,
+    axis: [0, 0, 1] as Vec3,
+  })
+
+  it('attaches to the base frame', () => {
+    const base = createPreset('2R planar')
+    const inserted = insertJoint(base, -1, mk('new'))
+    expect(inserted.joints.map((j) => j.id)).toEqual(['new', '2r-j1', '2r-j2'])
+  })
+
+  it('appends after the last joint', () => {
+    const base = createPreset('2R planar')
+    const inserted = insertJoint(base, base.joints.length - 1, mk('new'))
+    expect(inserted.joints.map((j) => j.id)).toEqual(['2r-j1', '2r-j2', 'new'])
+  })
+
+  it('inserts mid-chain and downstream joints move with the new joint', () => {
+    const base = createPreset('2R planar')
+    const inserted = insertJoint(base, 0, {
+      id: 'mid',
+      type: 'revolute',
+      offset: [0, 0, 0.2],
+      axis: [0, 0, 1],
+    })
+    expect(inserted.joints.map((j) => j.id)).toEqual(['2r-j1', 'mid', '2r-j2'])
+    const fk = sketchFK(inserted)
+    // J2 (now after "mid") is lifted by 0.2 along z with the new joint
+    expect(approxEqualVec(fk.joints[2].origin, [0.6, 0, 0.2], 1e-12)).toBe(true)
+    expect(approxEqualVec(fk.eeOrigin, [1.1, 0, 0.2], 1e-12)).toBe(true)
+  })
+
+  it('clamps out-of-range parent indices', () => {
+    const base = createPreset('3R spatial')
+    const hi = insertJoint(base, 99, mk('new'))
+    expect(hi.joints[hi.joints.length - 1].id).toBe('new')
+    const lo = insertJoint(base, -50, mk('new'))
+    expect(lo.joints[0].id).toBe('new')
   })
 })
 

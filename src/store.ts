@@ -1,6 +1,8 @@
+import { useMemo } from 'react'
 import { create } from 'zustand'
 import {
   createPreset,
+  insertJoint,
   nextJointId,
   parseProject,
   type Joint,
@@ -36,12 +38,24 @@ function loadStored(): StoredState | null {
   }
 }
 
+export interface DraftJoint {
+  type: JointType
+  /** Index of the parent joint; -1 means the base (world) frame. */
+  parentIndex: number
+  offset: Vec3
+  axis: Vec3
+}
+
 interface AppState {
   project: Project
   q: Record<string, number>
   selectedJointId: string | null
+  draft: DraftJoint | null
   selectJoint: (id: string | null) => void
-  addJoint: (type: JointType) => void
+  beginAdd: (type: JointType) => void
+  updateDraft: (patch: Partial<DraftJoint>) => void
+  cancelDraft: () => void
+  confirmDraft: () => void
   removeJoint: (id: string) => void
   updateJoint: (id: string, patch: Partial<Pick<Joint, 'type' | 'offset' | 'axis'>>) => void
   updateToolOffset: (offset: Vec3) => void
@@ -61,23 +75,46 @@ export const useAppStore = create<AppState>((set) => ({
   project: initial.project,
   q: initial.q,
   selectedJointId: initial.project.joints[0]?.id ?? null,
+  draft: null,
 
-  selectJoint: (id) => set({ selectedJointId: id }),
+  selectJoint: (id) => set({ selectedJointId: id, draft: null }),
 
-  addJoint: (type) =>
+  beginAdd: (type) =>
     set((state) => {
+      const joints = state.project.joints
+      const selectedIndex = joints.findIndex((j) => j.id === state.selectedJointId)
+      const parentIndex = selectedIndex >= 0 ? selectedIndex : joints.length - 1
+      return {
+        draft: {
+          type,
+          parentIndex,
+          offset: parentIndex === -1 ? [0, 0, 0] : [0.35, 0, 0],
+          axis: [0, 0, 1],
+        },
+      }
+    }),
+
+  updateDraft: (patch) =>
+    set((state) => (state.draft ? { draft: { ...state.draft, ...patch } } : {})),
+
+  cancelDraft: () => set({ draft: null }),
+
+  confirmDraft: () =>
+    set((state) => {
+      const draft = state.draft
+      if (!draft) return {}
       const id = nextJointId(state.project)
-      const first = state.project.joints.length === 0
       const joint: Joint = {
         id,
-        type,
-        offset: first ? [0, 0, 0] : [0.35, 0, 0],
-        axis: [0, 0, 1],
+        type: draft.type,
+        offset: draft.offset,
+        axis: draft.axis,
       }
       return {
-        project: { ...state.project, joints: [...state.project.joints, joint] },
-        selectedJointId: id,
+        project: insertJoint(state.project, draft.parentIndex, joint),
         q: { ...state.q, [id]: 0 },
+        selectedJointId: id,
+        draft: null,
       }
     }),
 
@@ -94,6 +131,7 @@ export const useAppStore = create<AppState>((set) => ({
         project: { ...state.project, joints },
         q,
         selectedJointId: selected,
+        draft: state.draft && joints.length === 0 ? null : state.draft,
       }
     }),
 
@@ -124,6 +162,7 @@ export const useAppStore = create<AppState>((set) => ({
         project,
         q: {},
         selectedJointId: project.joints[0]?.id ?? null,
+        draft: null,
       }
     }),
 
@@ -132,6 +171,7 @@ export const useAppStore = create<AppState>((set) => ({
       project,
       q: {},
       selectedJointId: project.joints[0]?.id ?? null,
+      draft: null,
     }),
 }))
 
@@ -150,3 +190,24 @@ useAppStore.subscribe((state) => {
     }
   }, 200)
 })
+
+export const DRAFT_JOINT_ID = '__draft__'
+
+/** The chain as it will look if the pending draft joint is confirmed. */
+export function usePreviewProject(): { project: Project; draftId: string | null } {
+  const project = useAppStore((s) => s.project)
+  const draft = useAppStore((s) => s.draft)
+  return useMemo(() => {
+    if (!draft) return { project, draftId: null }
+    const joint: Joint = {
+      id: DRAFT_JOINT_ID,
+      type: draft.type,
+      offset: draft.offset,
+      axis: draft.axis,
+    }
+    return {
+      project: insertJoint(project, draft.parentIndex, joint),
+      draftId: DRAFT_JOINT_ID,
+    }
+  }, [project, draft])
+}

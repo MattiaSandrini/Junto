@@ -11,8 +11,11 @@ from joints and links, then assign the reference frames yourself and derive the 
 
 ### Module 1 — Robot Builder (available now)
 - Add **revolute** (cylinder) and **prismatic** (square block) joints one at a time.
-- Place each joint with an offset and an axis direction, with quick presets
-  (coincident, parallel, perpendicular) and snapping.
+- Attach each new joint to the **base** or to **any existing joint**, choosing the
+  mount offset and axis direction with a live preview of the resulting chain.
+  Inserting mid-chain keeps the chain serial: downstream joints move with the new joint.
+- Edit every joint's offset and axis direction in place, with quick axis presets
+  (Z/X/Y, flip) and joint type switch.
 - Stylized links automatically connect consecutive joints.
 - Joint sliders for the configuration `q` with live forward kinematics.
 - Built-in presets: 2R planar, 3R spatial, SCARA.

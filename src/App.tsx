@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { useAppStore } from './store'
+import { useAppStore, usePreviewProject } from './store'
 import { JuntoScene } from './scene/JuntoScene'
 import { sketchFK, PRESET_NAMES, parseProject, type PresetName } from './domain/sketch'
 import type { DHConvention } from './domain/dh'
@@ -167,8 +167,9 @@ function TopBar() {
 function ChainPanel() {
   const project = useAppStore((s) => s.project)
   const selectedJointId = useAppStore((s) => s.selectedJointId)
+  const draft = useAppStore((s) => s.draft)
   const selectJoint = useAppStore((s) => s.selectJoint)
-  const addJoint = useAppStore((s) => s.addJoint)
+  const beginAdd = useAppStore((s) => s.beginAdd)
   const removeJoint = useAppStore((s) => s.removeJoint)
 
   return (
@@ -182,7 +183,9 @@ function ChainPanel() {
           <li key={joint.id}>
             <button
               type="button"
-              className={`chain-row${joint.id === selectedJointId ? ' selected' : ''}`}
+              className={`chain-row${joint.id === selectedJointId ? ' selected' : ''}${
+                draft && draft.parentIndex === index ? ' parent-hint' : ''
+              }`}
               onClick={() => selectJoint(joint.id)}
             >
               <span className={`badge ${joint.type}`}>{joint.type === 'revolute' ? 'R' : 'P'}</span>
@@ -208,11 +211,91 @@ function ChainPanel() {
         )}
       </ul>
       <div className="row gap">
-        <button className="btn accent" type="button" onClick={() => addJoint('revolute')}>
+        <button className="btn accent" type="button" onClick={() => beginAdd('revolute')}>
           + Revolute
         </button>
-        <button className="btn accent2" type="button" onClick={() => addJoint('prismatic')}>
+        <button className="btn accent2" type="button" onClick={() => beginAdd('prismatic')}>
           + Prismatic
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function AddJointPanel() {
+  const draft = useAppStore((s) => s.draft)
+  const project = useAppStore((s) => s.project)
+  const updateDraft = useAppStore((s) => s.updateDraft)
+  const confirmDraft = useAppStore((s) => s.confirmDraft)
+  const cancelDraft = useAppStore((s) => s.cancelDraft)
+
+  if (!draft) return null
+  const isBase = draft.parentIndex === -1
+  const newIndex = draft.parentIndex + 2
+  const appended = draft.parentIndex >= project.joints.length - 1
+
+  return (
+    <section className="panel draft-panel">
+      <div className="panel-head">
+        <h2>New {draft.type} joint</h2>
+        <span className="muted">→ J{newIndex}</span>
+      </div>
+
+      <div className="subhead">Attach to</div>
+      <select
+        className="full"
+        value={draft.parentIndex}
+        onChange={(e) => updateDraft({ parentIndex: Number(e.target.value) })}
+      >
+        <option value={-1}>Base (world frame)</option>
+        {project.joints.map((joint, index) => (
+          <option key={joint.id} value={index}>
+            J{index + 1} · {joint.type}
+          </option>
+        ))}
+      </select>
+
+      <div className="subhead">Offset ({isBase ? 'base frame' : 'parent frame'})</div>
+      <Vec3Fields value={draft.offset} onChange={(offset) => updateDraft({ offset })} />
+
+      <div className="subhead">Axis ({isBase ? 'base frame' : 'parent frame'})</div>
+      <Vec3Fields value={draft.axis} onChange={(axis) => updateDraft({ axis })} />
+      <div className="row gap wrap mt">
+        <button className="btn small" type="button" onClick={() => updateDraft({ axis: [0, 0, 1] })}>
+          Axis Z
+        </button>
+        <button className="btn small" type="button" onClick={() => updateDraft({ axis: [1, 0, 0] })}>
+          Axis X
+        </button>
+        <button className="btn small" type="button" onClick={() => updateDraft({ axis: [0, 1, 0] })}>
+          Axis Y
+        </button>
+        <button
+          className="btn small"
+          type="button"
+          onClick={() => updateDraft({ axis: [-draft.axis[0], -draft.axis[1], -draft.axis[2]] })}
+        >
+          Flip
+        </button>
+      </div>
+
+      <p className="hint">
+        {isBase && project.joints.length === 0
+          ? 'This will be the first joint, attached to the base frame.'
+          : isBase
+            ? 'Inserted at the start of the chain, before J1: all existing joints become its children.'
+            : appended
+              ? `Appended to the end of the chain as J${newIndex}.`
+              : `Inserted after J${draft.parentIndex + 1}. Downstream joints stay attached and move with the new joint.`}{' '}
+        The green preview shows the result before you confirm.
+      </p>
+
+      <div className="row gap mt">
+        <button className="btn accent" type="button" onClick={confirmDraft}>
+          Add joint
+        </button>
+        <button className="btn" type="button" onClick={cancelDraft}>
+          Cancel
         </button>
       </div>
     </section>
@@ -312,7 +395,8 @@ function ConfigPanel() {
   const setQ = useAppStore((s) => s.setQ)
   const resetQ = useAppStore((s) => s.resetQ)
 
-  const ee = useMemo(() => sketchFK(project, q).eeOrigin, [project, q])
+  const preview = usePreviewProject()
+  const ee = useMemo(() => sketchFK(preview.project, q).eeOrigin, [preview.project, q])
 
   return (
     <section className="panel config">
@@ -371,13 +455,14 @@ function ConfigPanel() {
 }
 
 export default function App() {
+  const draft = useAppStore((s) => s.draft)
   return (
     <div className="app">
       <TopBar />
       <div className="workspace">
         <aside className="sidebar">
           <ChainPanel />
-          <Inspector />
+          {draft ? <AddJointPanel /> : <Inspector />}
         </aside>
         <main className="viewport">
           <Canvas camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}>

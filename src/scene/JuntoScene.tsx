@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useAppStore } from '../store'
+import { useAppStore, usePreviewProject } from '../store'
 import { sketchFK, type Joint } from '../domain/sketch'
 import type { Vec3 } from '../domain/math'
 import { beamBetween, toPose, type PoseProp } from './transform'
@@ -29,27 +29,32 @@ function JointVisual({
   pose,
   q,
   selected,
+  isDraft,
   onSelect,
 }: {
   joint: Joint
   pose: PoseProp
   q: number
   selected: boolean
+  isDraft: boolean
   onSelect: () => void
 }) {
   const handleClick = (event: { stopPropagation: () => void }) => {
     event.stopPropagation()
-    onSelect()
+    if (!isDraft) onSelect()
   }
+  const emissiveIntensity = isDraft ? 0.45 : selected ? 0.35 : 0.06
   if (joint.type === 'revolute') {
+    const mainColor = isDraft ? '#a3e635' : selected ? '#ffb066' : '#ff8a3d'
+    const ringColor = isDraft ? '#d9f99d' : selected ? '#ffe08a' : '#ffd166'
     return (
       <group position={pose.position} quaternion={pose.quaternion}>
         <mesh rotation={[Math.PI / 2, 0, 0]} onClick={handleClick}>
           <cylinderGeometry args={[0.085, 0.085, 0.24, 28]} />
           <meshStandardMaterial
-            color={selected ? '#ffb066' : '#ff8a3d'}
-            emissive="#ff8a3d"
-            emissiveIntensity={selected ? 0.35 : 0.06}
+            color={mainColor}
+            emissive={isDraft ? '#a3e635' : '#ff8a3d'}
+            emissiveIntensity={emissiveIntensity}
             roughness={0.35}
             metalness={0.2}
           />
@@ -58,15 +63,15 @@ function JointVisual({
           <mesh onClick={handleClick}>
             <torusGeometry args={[0.145, 0.02, 14, 44]} />
             <meshStandardMaterial
-              color={selected ? '#ffe08a' : '#ffd166'}
-              emissive="#ffd166"
-              emissiveIntensity={selected ? 0.3 : 0.05}
+              color={ringColor}
+              emissive={isDraft ? '#a3e635' : '#ffd166'}
+              emissiveIntensity={isDraft ? 0.35 : selected ? 0.3 : 0.05}
               roughness={0.4}
             />
           </mesh>
           <mesh position={[0.145, 0, 0]} onClick={handleClick}>
             <boxGeometry args={[0.065, 0.03, 0.03]} />
-            <meshStandardMaterial color="#ffd166" roughness={0.4} />
+            <meshStandardMaterial color={ringColor} roughness={0.4} />
           </mesh>
         </group>
         <mesh>
@@ -86,9 +91,9 @@ function JointVisual({
         <mesh onClick={handleClick}>
           <boxGeometry args={[0.18, 0.18, 0.2]} />
           <meshStandardMaterial
-            color={selected ? '#7fd4ff' : '#4cc2ff'}
-            emissive="#4cc2ff"
-            emissiveIntensity={selected ? 0.35 : 0.06}
+            color={isDraft ? '#a3e635' : selected ? '#7fd4ff' : '#4cc2ff'}
+            emissive={isDraft ? '#a3e635' : '#4cc2ff'}
+            emissiveIntensity={emissiveIntensity}
             roughness={0.35}
             metalness={0.15}
           />
@@ -125,12 +130,13 @@ function BasePlate() {
 }
 
 export function JuntoScene() {
-  const project = useAppStore((s) => s.project)
   const q = useAppStore((s) => s.q)
   const selectedJointId = useAppStore((s) => s.selectedJointId)
   const selectJoint = useAppStore((s) => s.selectJoint)
+  const preview = usePreviewProject()
 
-  const fk = useMemo(() => sketchFK(project, q), [project, q])
+  const fk = useMemo(() => sketchFK(preview.project, q), [preview.project, q])
+  const joints = preview.project.joints
 
   return (
     <group rotation={[-Math.PI / 2, 0, 0]}>
@@ -138,8 +144,7 @@ export function JuntoScene() {
       <BasePlate />
       <AxesTriad pose={toPose([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])} length={0.3} />
 
-      <LinkBeam a={[0, 0, 0]} b={fk.joints[0]?.origin ?? [0, 0, 0]} />
-      {project.joints.map((joint, index) => {
+      {joints.map((joint, index) => {
         const pose = fk.joints[index]
         const prevOrigin: Vec3 = index === 0 ? [0, 0, 0] : fk.joints[index - 1].origin
         return (
@@ -150,13 +155,17 @@ export function JuntoScene() {
               pose={toPose(pose.proximal)}
               q={q[joint.id] ?? 0}
               selected={joint.id === selectedJointId}
+              isDraft={joint.id === preview.draftId}
               onSelect={() => selectJoint(joint.id)}
             />
           </group>
         )
       })}
-      {fk.joints.length > 0 && (
-        <LinkBeam a={fk.joints[fk.joints.length - 1].origin} b={fk.eeOrigin} />
+      {joints.length > 0 && (
+        <>
+          <LinkBeam a={[0, 0, 0]} b={fk.joints[0].origin} />
+          <LinkBeam a={fk.joints[joints.length - 1].origin} b={fk.eeOrigin} />
+        </>
       )}
 
       <mesh position={fk.eeOrigin}>

@@ -370,3 +370,22 @@ input[type='range'] {
   font-size: 11px;
   line-height: 1.6;
 }
+
+.chain-row.parent-hint {
+  border-color: rgba(163, 230, 53, 0.45);
+}
+
+select.full {
+  width: 100%;
+}
+
+.draft-panel {
+  border-color: rgba(163, 230, 53, 0.35);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
