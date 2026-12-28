@@ -61,7 +61,7 @@ The lab is a two-phase exercise: **place first, check later**.
   link lengths named `L₁…Lₙ`, including sums such as `L₃ + L₄` when a fixed distance
   spans adjacent links; symbolic by default, the Numeric toggle in the link Length
   field switches to numbers; null entries `0`, fixed angles in degrees) plus the
-  `Correct · exact` / `error` status pill. Invalid frames are not blocked: the
+  `OK` / `error` status pill. Invalid frames are not blocked: the
   table is still filled, but the status reads `error` until the frame rules pass.
 - **Visibility**: each frame row in the Frames HUD has an eye toggle to hide/show that
   frame in the viewport without changing the DH computation, plus an **All** toggle in
