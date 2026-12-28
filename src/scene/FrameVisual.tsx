@@ -62,7 +62,7 @@ export function FrameVisual({
           : !checked
             ? '#94a3b8'
             : invalid
-              ? '#fbbf24'
+              ? '#fca5a5'
               : '#22c55e'
   const dotRadius = pressed ? 0.046 : selected ? 0.036 : hover ? 0.031 : 0.025
 

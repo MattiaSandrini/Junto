@@ -76,7 +76,7 @@ export function Inspector() {
         <div className="selection-angles">
           <div className="length-head">
             <span className="selection-label">Length</span>
-            <label className="force-toggle length-toggle" title="Show numeric link lengths">
+            <label className="length-toggle" title="Show numeric link lengths">
               <input
                 type="checkbox"
                 checked={numericLengths}
