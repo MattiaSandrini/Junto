@@ -1160,7 +1160,7 @@ select {
   font-family: var(--serif);
   font-style: italic;
   font-weight: 600;
-  font-size: 17px;
+  font-size: 21px;
   line-height: 1.1;
   color: #26323c;
   padding: 0 3px;
@@ -1172,7 +1172,7 @@ select {
 }
 
 .frame-label.selected {
-  color: var(--red);
+  font-weight: 700;
 }
 
 .frame-label.reference {
