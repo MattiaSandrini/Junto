@@ -27,6 +27,7 @@ import { DEFAULT_LINK_LENGTH } from './domain/attach'
 import { normalize } from './domain/math'
 import { clampJointValue } from './domain/limits'
 import { loadStored, scheduleStoredSave } from './storePersistence'
+import { tourProject } from './domain/tourProject'
 import type { ActiveTab, ContextMenuState, Selection, ViewName } from './storeTypes'
 
 export type { ActiveTab, ContextMenuState, MenuTarget, Selection, ViewName } from './storeTypes'
@@ -86,11 +87,11 @@ interface AppState {
 
 const stored = loadStored()
 const initial = stored ?? (() => {
-  const project = createPreset('2R planar')
+  const project = tourProject()
   return { project, q: {} as Record<string, number> }
 })()
 
-const initialPreset: PresetName | null = stored ? null : '2R planar'
+const initialPreset: PresetName | null = null
 
 const firstJointSelection = (project: Project): Selection | null => {
   const first = project.joints[0]
