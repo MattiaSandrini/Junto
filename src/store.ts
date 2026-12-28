@@ -23,8 +23,8 @@ import {
   frame0LocalPose,
   orderedFrames,
 } from './domain/frames'
-import { DEFAULT_LINK_LENGTH } from './domain/attach'
-import { normalize } from './domain/math'
+import { DEFAULT_LINK_LENGTH, jointMountLift } from './domain/attach'
+import { normalize, type Vec3 } from './domain/math'
 import { clampJointValue } from './domain/limits'
 import { loadStored, scheduleStoredSave } from './storePersistence'
 import { tourProject } from './domain/tourProject'
@@ -248,7 +248,16 @@ export const useAppStore = create<AppState>((set) => ({
       const t = ctx.target
       if (!canAttachJoint(state.project, t)) return { contextMenu: null }
       const id = nextJointId(state.project)
-      const joint: Joint = { id, type, offset: t.offset, axis: normalize(t.axis) }
+      const axis = normalize(t.axis)
+      // On the base plate the anchor point is the world origin on the plate
+      // top: lift the joint by its own body height so it sits on the plate.
+      const lift = t.kind === 'base' ? jointMountLift(type) : 0
+      const offset: Vec3 = [
+        t.offset[0] + axis[0] * lift,
+        t.offset[1] + axis[1] * lift,
+        t.offset[2] + axis[2] * lift,
+      ]
+      const joint: Joint = { id, type, offset, axis }
       return {
         project: insertJoint(state.project, t.parentIndex, joint),
         q: { ...state.q, [id]: 0 },

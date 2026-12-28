@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseTop, prismaticFace, revoluteCap, revoluteSide } from './attach'
+import { baseTop, jointMountLift, prismaticFace, revoluteCap, revoluteSide } from './attach'
 import { approxEqualVec } from './math'
 
 describe('attach surfaces', () => {
@@ -28,5 +28,12 @@ describe('attach surfaces', () => {
 
   it('base top is the world frame origin with a z axis', () => {
     expect(baseTop()).toEqual({ offset: [0, 0, 0], axis: [0, 0, 1] })
+  })
+
+  it('joints mounted on the base are lifted by their body height', () => {
+    // Revolute cylinder rests on the plate: origin at +0.12 (= half height).
+    expect(jointMountLift('revolute')).toBe(0.12)
+    // Prismatic rail stands on the plate: origin at +0.35 (= rail half length).
+    expect(jointMountLift('prismatic')).toBe(0.35)
   })
 })

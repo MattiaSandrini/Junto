@@ -70,6 +70,16 @@ export function baseTop(): SurfaceAttachment {
   return { offset: [0, 0, 0], axis: [0, 0, 1] }
 }
 
+/**
+ * Distance a joint mounted straight on a flat surface must be lifted along the
+ * surface normal so its body rests on the surface instead of sinking through
+ * it. Revolute half-height for a cylinder; for a prismatic joint the whole
+ * rail is lifted so the lower rail cap stands on the surface at q = 0.
+ */
+export function jointMountLift(type: JointType): number {
+  return type === 'revolute' ? REVOLUTE_HALF_HEIGHT : PRISMATIC_RAIL_HALF
+}
+
 export const LINK_RADIUS = 0.042
 export const DEFAULT_LINK_LENGTH = 0.4
 
