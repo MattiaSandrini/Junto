@@ -50,16 +50,21 @@ export function JuntoScene() {
 
   const fk = useMemo(() => sketchFK(project, q), [project, q])
   const framesMode = activeTab === 'frames'
-  const analysis = useMemo(() => analyseFrames(project, q), [project, q])
+  // Frames analysis is only needed in Frames Lab; the cache in analyseFrames
+  // shares the result with the HUD panels when it is needed.
+  const analysis = useMemo(
+    () => (framesMode ? analyseFrames(project, q) : null),
+    [framesMode, project, q],
+  )
   const selectedFrame =
-    selection?.kind === 'frame'
+    framesMode && analysis && selection?.kind === 'frame'
       ? selection.id === DH_BASE_FRAME_ID
         ? analysis.frame0
         : analysis.frames.find((f) => f.frame.id === selection.id) ?? null
       : null
   const hiddenFrames = new Set(hiddenFrameIds)
   const frameLabels: FrameLabelItem[] = []
-  if (framesMode) {
+  if (framesMode && analysis) {
     if (project.joints.length > 0 && !hiddenFrames.has(DH_BASE_FRAME_ID)) {
       const f0 = analysis.frame0
       frameLabels.push({
@@ -269,7 +274,7 @@ export function JuntoScene() {
         </>
       )}
 
-      {framesMode && (
+      {framesMode && analysis && (
         <group name="junto-export-hide">
           {project.joints.length > 0 && !hiddenFrames.has(DH_BASE_FRAME_ID) && (
             <FrameVisual

@@ -226,7 +226,10 @@ export function insertJoint(project: Project, parentIndex: number, joint: Joint)
       rpy: [0, 0, 0] as Vec3,
     },
   ]
-  return { ...project, joints, frames }
+  const next: Project = { ...project, joints, frames }
+  // Inserting in front changes joint 1; a custom F0 belonged to the old J1 frame.
+  if (index === 0) delete next.frame0
+  return next
 }
 
 /** Remove a joint and the links mounted on it. */
@@ -236,7 +239,10 @@ export function removeJoint(project: Project, jointId: string): Project {
   const joints = project.joints.filter((j) => j.id !== jointId)
   const links = project.links.filter((l) => l.parentJointId !== jointId)
   const frames = project.frames.filter((f) => f.jointId !== jointId)
-  return { ...project, joints, links, frames }
+  const next: Project = { ...project, joints, links, frames }
+  // Removing the first joint changes joint 1; drop a custom F0.
+  if (idx === 0) delete next.frame0
+  return next
 }
 
 /** True when the base already has its single child (a joint or a link). */
@@ -266,6 +272,60 @@ export function linkHasChildJoint(project: Project, linkId: string): boolean {
   const supportIndex = linkSupportIndex(project, link)
   if (supportIndex < 0 && link.parentJointId) return true
   return supportIndex + 1 < project.joints.length
+}
+
+export type AttachmentKind = 'base' | 'joint' | 'link' | 'rail'
+
+export interface AttachmentTarget {
+  kind: AttachmentKind
+  sourceId: string
+  parentIndex: number
+  surface?: string
+}
+
+function isLastJoint(project: Project, jointId: string): boolean {
+  const index = project.joints.findIndex((j) => j.id === jointId)
+  return index >= 0 && index === project.joints.length - 1
+}
+
+/** Can a new joint be mounted on this target? */
+export function canAttachJoint(project: Project, target: AttachmentTarget): boolean {
+  switch (target.kind) {
+    case 'base':
+      return !baseHasChild(project)
+    case 'link':
+      return !linkHasChildJoint(project, target.sourceId)
+    case 'rail':
+      return !jointHasChildJoint(project, target.sourceId)
+    case 'joint':
+      return false
+  }
+}
+
+/** Can a new link be mounted on this target? */
+export function canAttachLink(project: Project, target: AttachmentTarget): boolean {
+  switch (target.kind) {
+    case 'base':
+      return !baseHasChild(project)
+    case 'joint':
+      return !jointHasChildLink(project, target.sourceId)
+    case 'link':
+    case 'rail':
+      return false
+  }
+}
+
+/** Can the end effector be placed on this target? */
+export function canPlaceEndEffector(project: Project, target: AttachmentTarget): boolean {
+  switch (target.kind) {
+    case 'link':
+      return target.surface === 'end' && !linkHasChildJoint(project, target.sourceId)
+    case 'rail':
+      return isLastJoint(project, target.sourceId)
+    case 'base':
+    case 'joint':
+      return false
+  }
 }
 
 /** Index of the support joint of a link; -1 when mounted on the base frame. */

@@ -55,7 +55,7 @@ export function FramesHud() {
 
   const toggleAll = () => {
     if (allVisible) setHiddenFrames(allFrameIds)
-    else setHiddenFrames(hiddenFrameIds.filter((id) => !allFrameIds.includes(id)))
+    else setHiddenFrames([])
   }
 
   return (

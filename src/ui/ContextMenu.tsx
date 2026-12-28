@@ -1,11 +1,6 @@
 import { useEffect } from 'react'
 import { useAppStore } from '../store'
-import {
-  baseHasChild,
-  jointHasChildJoint,
-  jointHasChildLink,
-  linkHasChildJoint,
-} from '../domain/sketch'
+import { canAttachJoint, canAttachLink, canPlaceEndEffector } from '../domain/sketch'
 
 export function ContextMenu() {
   const menu = useAppStore((s) => s.contextMenu)
@@ -29,20 +24,9 @@ export function ContextMenu() {
   if (!menu) return null
 
   const t = menu.target
-  const showJoints =
-    (t.kind === 'base' && !baseHasChild(project)) ||
-    (t.kind === 'link' && !linkHasChildJoint(project, t.sourceId)) ||
-    (t.kind === 'rail' && !jointHasChildJoint(project, t.sourceId))
-  const showLink =
-    (t.kind === 'base' && !baseHasChild(project)) ||
-    (t.kind === 'joint' && !jointHasChildLink(project, t.sourceId))
-  const isLastRail =
-    t.kind === 'rail' && t.parentIndex === project.joints.length - 1
-  const showEnd =
-    (t.kind === 'link' &&
-      t.surface === 'end' &&
-      !linkHasChildJoint(project, t.sourceId)) ||
-    isLastRail
+  const showJoints = canAttachJoint(project, t)
+  const showLink = canAttachLink(project, t)
+  const showEnd = canPlaceEndEffector(project, t)
 
   let note: string
   if (t.kind === 'joint') note = 'This joint already has a link.'

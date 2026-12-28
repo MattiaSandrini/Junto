@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canAttachJoint,
+  canAttachLink,
+  canPlaceEndEffector,
   createPreset,
   defaultFramesFor,
   insertJoint,
@@ -267,5 +270,62 @@ describe('parseProject', () => {
     const duplicateBase = JSON.parse(JSON.stringify(p))
     duplicateBase.frames.push({ ...duplicateBase.frames[0], id: 'another-base' })
     expect(() => parseProject(JSON.stringify(duplicateBase))).toThrow(/base frame/i)
+  })
+})
+
+describe('attachment rules', () => {
+  const mk = (id: string, type: 'revolute' | 'prismatic' = 'revolute') => ({
+    id,
+    type,
+    offset: [0, 0, 0] as Vec3,
+    axis: [0, 0, 1] as Vec3,
+  })
+
+  it('allows a single child on the empty base only', () => {
+    const empty = createPreset('2R planar')
+    empty.joints = []
+    empty.links = []
+    const base = { kind: 'base' as const, sourceId: 'base', parentIndex: -1 }
+    expect(canAttachJoint(empty, base)).toBe(true)
+    expect(canAttachLink(empty, base)).toBe(true)
+
+    const full = createPreset('2R planar')
+    expect(canAttachJoint(full, base)).toBe(false)
+    expect(canAttachLink(full, base)).toBe(false)
+  })
+
+  it('respects joint and link occupancy in the serial chain', () => {
+    const p = createPreset('2R planar')
+    // link-2 is the terminal link: its end is free for the next joint.
+    expect(canAttachJoint(p, { kind: 'link', sourceId: 'link-1', parentIndex: 0, surface: 'end' })).toBe(false)
+    expect(canAttachJoint(p, { kind: 'link', sourceId: 'link-2', parentIndex: 1, surface: 'end' })).toBe(true)
+    expect(canPlaceEndEffector(p, { kind: 'link', sourceId: 'link-2', parentIndex: 1, surface: 'end' })).toBe(true)
+    expect(canPlaceEndEffector(p, { kind: 'link', sourceId: 'link-2', parentIndex: 1, surface: 'side' })).toBe(false)
+    // J2 already has its outgoing link.
+    expect(canAttachLink(p, { kind: 'joint', sourceId: '2r-j2', parentIndex: 1 })).toBe(false)
+    expect(canAttachLink(p, { kind: 'joint', sourceId: '2r-j1', parentIndex: 0 })).toBe(false)
+  })
+
+  it('blocks the rail end once a child joint is mounted on it', () => {
+    const p = createPreset('SCARA')
+    const rail = { kind: 'rail' as const, sourceId: 'scara-j3', parentIndex: 2, surface: 'rail +Z' }
+    expect(canAttachJoint(p, rail)).toBe(true)
+    expect(canPlaceEndEffector(p, rail)).toBe(true)
+    const withChild = insertJoint(p, 2, mk('extra'))
+    expect(canAttachJoint(withChild, rail)).toBe(false)
+    expect(canPlaceEndEffector(withChild, { ...rail, parentIndex: 3 })).toBe(false)
+  })
+})
+
+describe('custom F0 lifetime', () => {
+  const frame0 = { position: [0, 0, 0.2] as Vec3, rpy: [0, 0, 0] as Vec3 }
+
+  it('clears F0 when the first joint is removed or inserted in front', () => {
+    const p = { ...createPreset('2R planar'), frame0 }
+    expect(removeJoint(p, '2r-j1').frame0).toBeUndefined()
+    expect(removeJoint(p, '2r-j2').frame0).toEqual(frame0)
+    const extra = { id: 'extra', type: 'revolute' as const, offset: [0, 0, 0] as Vec3, axis: [0, 0, 1] as Vec3 }
+    expect(insertJoint(p, -1, extra).frame0).toBeUndefined()
+    expect(insertJoint(p, 0, extra).frame0).toEqual(frame0)
   })
 })

@@ -96,16 +96,6 @@ function frame0WorldPose(project: Project, fk: SketchPose): Mat4 {
   return mul(j1.proximal, localMatrixOf(frame0LocalPose(project, fk)))
 }
 
-/** Canonical local pose of F0 from a solved frame set. */
-export function canonicalFrame0Local(
-  project: Project,
-  q: Record<string, number>,
-): { position: Vec3; rpy: Vec3 } | null {
-  const fk = sketchFK(project, q)
-  if (!fk.joints[0]) return null
-  return localPoseFromWorld(implicitBaseWorldPose(fk), fk.joints[0].proximal)
-}
-
 function frameWorldPoses(project: Project, fk: SketchPose): FramePose[] {
   const frames = orderedFrames(project)
   return frames.map((frame, index) => {
@@ -247,7 +237,13 @@ export function canonicalFrameLocals(
 ): { position: Vec3; rpy: Vec3 }[] {
   const fk = sketchFK(project, q)
   const worlds = canonicalFrameWorldPoses(project, q)
-  return worlds.map((world, index) => localPoseFromWorld(world, supportWorldForFrameIndex(fk, index)))
+  return worlds.map((world, index) => {
+    const support =
+      index === 0
+        ? (fk.joints[0]?.proximal ?? identity())
+        : supportWorldForFrameIndex(fk, index)
+    return localPoseFromWorld(world, support)
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -301,10 +297,18 @@ function perpendicularDistance(point: Vec3, linePoint: Vec3, dir: Vec3): number 
   return length(sub(diff, scale(dir, dot(diff, dir))))
 }
 
+const analysisCache = new WeakMap<Project, WeakMap<Record<string, number>, FramesAnalysis>>()
+
+/**
+ * Validate the frame set and derive the DH table. Results are memoised by
+ * project/q identity so the scene and all HUD panels share one computation.
+ */
 export function analyseFrames(
   project: Project,
   q: Record<string, number>,
 ): FramesAnalysis {
+  const cached = analysisCache.get(project)?.get(q)
+  if (cached) return cached
   const fk = sketchFK(project, q)
   const poses = frameWorldPoses(project, fk)
   const lines = jointLines(fk)
@@ -442,7 +446,7 @@ export function analyseFrames(
 
   const checked = [frame0, ...statuses.filter((s) => s.jointId !== null)]
   const validCount = checked.filter((s) => s.valid).length
-  return {
+  const result: FramesAnalysis = {
     frames: statuses,
     frame0,
     table,
@@ -453,4 +457,11 @@ export function analyseFrames(
     cumulativeResidualNorm: length(originOf(cumulativeResidual)),
     cumulativeResidualAngle: rotationAngle(cumulativeResidual),
   }
+  let bucket = analysisCache.get(project)
+  if (!bucket) {
+    bucket = new WeakMap()
+    analysisCache.set(project, bucket)
+  }
+  bucket.set(q, result)
+  return result
 }

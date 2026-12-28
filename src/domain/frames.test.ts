@@ -102,3 +102,16 @@ describe('canonical DH frames', () => {
     expect(analysis.frames[1].rules.some((r) => !r.ok)).toBe(true)
   })
 })
+
+describe('canonical helpers', () => {
+  it('returns F0 local to joint 1 and memoises analysis', () => {
+    const p = createPreset('3R spatial')
+    const q = { '3r-j1': 0.3 }
+    const locals = canonicalFrameLocals(p, q)
+    const analysis = analyseFrames(p, q)
+    expect(locals).toHaveLength(p.joints.length + 1)
+    expect(locals[0].position[0]).toBeCloseTo(analysis.frame0.frame.position[0], 8)
+    expect(locals[0].rpy[0]).toBeCloseTo(analysis.frame0.frame.rpy[0], 8)
+    expect(analyseFrames(p, q)).toBe(analysis)
+  })
+})

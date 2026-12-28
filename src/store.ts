@@ -1,12 +1,11 @@
 import { create } from 'zustand'
 import {
-  baseHasChild,
+  canAttachJoint,
+  canAttachLink,
+  canPlaceEndEffector,
   createPreset,
   emptyProject,
   insertJoint,
-  jointHasChildJoint,
-  jointHasChildLink,
-  linkHasChildJoint,
   makeLink,
   nextJointId,
   removeJoint,
@@ -20,7 +19,6 @@ import {
 } from './domain/sketch'
 import {
   DH_BASE_FRAME_ID,
-  canonicalFrame0Local,
   canonicalFrameLocals,
   frame0LocalPose,
   orderedFrames,
@@ -99,6 +97,16 @@ const firstFrameSelection = (project: Project): Selection | null => {
 
 const selectionForTab = (project: Project, tab: ActiveTab): Selection | null =>
   tab === 'frames' ? firstFrameSelection(project) : firstJointSelection(project)
+
+const EE_REFERENCE_FRAME_ID = 'frame-ee-reference'
+
+const visibleFrameIds = (project: Project): Set<string> =>
+  new Set([DH_BASE_FRAME_ID, ...project.frames.map((f) => f.id), EE_REFERENCE_FRAME_ID])
+
+const pruneHiddenFrames = (project: Project, hidden: string[]): string[] => {
+  const ids = visibleFrameIds(project)
+  return hidden.filter((id) => ids.has(id))
+}
 
 const selectionAfterJointRemoval = (project: Project, selection: Selection | null): Selection | null => {
   if (!selection) return null
@@ -215,15 +223,9 @@ export const useAppStore = create<AppState>((set) => ({
       const frames = orderedFrames(state.project).map((frame, index) =>
         index === 0 ? frame : { ...frame, ...locals[index] },
       )
-      const canonical0 = canonicalFrame0Local(state.project, state.q)
-      return {
-        project: {
-          ...state.project,
-          frames,
-          ...(canonical0 ? { frame0: canonical0 } : {}),
-        },
-        framesChecked: true,
-      }
+      const project: Project = { ...state.project, frames }
+      if (state.project.joints.length > 0) project.frame0 = locals[0]
+      return { project, framesChecked: true }
     }),
 
   openContextMenu: (menu) => set({ contextMenu: menu }),
@@ -235,13 +237,7 @@ export const useAppStore = create<AppState>((set) => ({
       const ctx = state.contextMenu
       if (!ctx) return {}
       const t = ctx.target
-      // Joints mount on a free link end/side, on an empty base, or on a free
-      // prismatic rail end (rail ends take joints only).
-      const allowed =
-        (t.kind === 'link' && !linkHasChildJoint(state.project, t.sourceId)) ||
-        (t.kind === 'base' && !baseHasChild(state.project)) ||
-        (t.kind === 'rail' && !jointHasChildJoint(state.project, t.sourceId))
-      if (!allowed) return { contextMenu: null }
+      if (!canAttachJoint(state.project, t)) return { contextMenu: null }
       const id = nextJointId(state.project)
       const joint: Joint = { id, type, offset: t.offset, axis: normalize(t.axis) }
       return {
@@ -258,11 +254,7 @@ export const useAppStore = create<AppState>((set) => ({
       const ctx = state.contextMenu
       if (!ctx) return {}
       const t = ctx.target
-      // Links only mount on a joint that has no outgoing link yet, or on an empty base.
-      const allowed =
-        (t.kind === 'joint' && !jointHasChildLink(state.project, t.sourceId)) ||
-        (t.kind === 'base' && !baseHasChild(state.project))
-      if (!allowed) return { contextMenu: null }
+      if (!canAttachLink(state.project, t)) return { contextMenu: null }
       // Links are kinematic beams between joint origins: ignore the visual
       // thickness of the surface they were clicked on. The surface only
       // supplies the direction (axis); the link starts at the joint center.
@@ -285,12 +277,7 @@ export const useAppStore = create<AppState>((set) => ({
       const ctx = state.contextMenu
       if (!ctx) return {}
       const t = ctx.target
-      const allowed =
-        (t.kind === 'link' &&
-          t.surface === 'end' &&
-          !linkHasChildJoint(state.project, t.sourceId)) ||
-        (t.kind === 'rail' && t.parentIndex === state.project.joints.length - 1)
-      if (!allowed) return { contextMenu: null }
+      if (!canPlaceEndEffector(state.project, t)) return { contextMenu: null }
       return {
         project: { ...state.project, tool: { offset: t.offset, rpy: [0, 0, 0] }, eePlaced: true },
         framesChecked: false,
@@ -307,6 +294,7 @@ export const useAppStore = create<AppState>((set) => ({
       },
       framesChecked: false,
       contextMenu: null,
+      hiddenFrameIds: state.hiddenFrameIds.filter((id) => id !== EE_REFERENCE_FRAME_ID),
       selection:
         state.selection?.kind === 'ee' ? null : state.selection,
     })),
@@ -318,6 +306,7 @@ export const useAppStore = create<AppState>((set) => ({
         project,
         q: {},
         framesChecked: false,
+        hiddenFrameIds: [],
         selection: selectionForTab(project, state.activeTab),
         contextMenu: null,
       }
@@ -332,6 +321,7 @@ export const useAppStore = create<AppState>((set) => ({
         project,
         q,
         framesChecked: false,
+        hiddenFrameIds: pruneHiddenFrames(project, state.hiddenFrameIds),
         selection: selectionAfterJointRemoval(project, state.selection),
       }
     }),
@@ -399,6 +389,7 @@ export const useAppStore = create<AppState>((set) => ({
         project,
         q: {},
         framesChecked: false,
+        hiddenFrameIds: [],
         selection: selectionForTab(project, state.activeTab),
         contextMenu: null,
       }
@@ -409,6 +400,7 @@ export const useAppStore = create<AppState>((set) => ({
       project,
       q: {},
       framesChecked: false,
+      hiddenFrameIds: [],
       selection: selectionForTab(project, state.activeTab),
       contextMenu: null,
     })),
