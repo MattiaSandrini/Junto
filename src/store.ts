@@ -39,7 +39,7 @@ interface AppState {
   activeTab: ActiveTab
   /** True only after the user runs DH check; editing frames resets it. */
   framesChecked: boolean
-  /** Rotate tool: show the orientation rings only when explicitly enabled. */
+  /** Rotate tool: show the orientation rings by default. */
   showFrameRings: boolean
   /** Show numeric link lengths instead of symbolic L_i labels (off by default). */
   numericLengths: boolean
@@ -119,7 +119,7 @@ export const useAppStore = create<AppState>((set) => ({
   q: initial.q,
   activeTab: 'builder',
   framesChecked: false,
-  showFrameRings: false,
+  showFrameRings: true,
   numericLengths: false,
   hiddenFrameIds: [],
   selection: firstJointSelection(initial.project),
@@ -132,7 +132,7 @@ export const useAppStore = create<AppState>((set) => ({
       activeTab: tab,
       selection: selectionForTab(state.project, tab),
       contextMenu: null,
-      showFrameRings: false,
+      showFrameRings: true,
     })),
 
   checkFrames: () => set({ framesChecked: true }),

@@ -67,8 +67,8 @@ export function DhPanel() {
             <span>Joint</span>
             <span>θ</span>
             <span>d</span>
-            <span>a</span>
             <span>α</span>
+            <span>a</span>
           </div>
           {analysis.table.map((row) => {
             const frameId = frames[row.index]?.id
@@ -149,6 +149,7 @@ export function DhPanel() {
                       ? dSymbol
                       : fixedDistance(row.params.d)}
                 </span>
+                <span>{fixedAngle(row.params.alpha)}</span>
                 <span
                   className={
                     aIsLink
@@ -166,7 +167,6 @@ export function DhPanel() {
                         ? fixedDistance(row.params.a)
                         : `a${sub(row.index)}`}
                 </span>
-                <span>{fixedAngle(row.params.alpha)}</span>
               </button>
             )
           })}
