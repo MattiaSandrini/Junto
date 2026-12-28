@@ -1,90 +1,115 @@
 # Junto
 
-**Junto** *(from Italian «giunto» — joint; read /ˈdʒunto/)* is a browser-based lab for
-learning the **Denavit–Hartenberg convention** by hand: build a stylized robot chain
-from joints and links, then assign the reference frames yourself and derive the DH table.
+**A hands-on 3D lab for learning the Denavit–Hartenberg convention.**
 
-> **Status:** early development (M2 — Robot Builder + Frames Lab). The hosted version will
-> live at <https://junto.sandrini.cc>.
+*Junto* (from Italian «giunto» — joint; read /ˈdʒunto/) is a browser-based lab where you
+build a stylized serial robot from joints and links, assign the reference frames yourself,
+and let the tool check your work and derive the DH table.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-informational.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6.svg)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-19-087ea4.svg)](https://react.dev/)
+[![three.js](https://img.shields.io/badge/three.js-r188-000000.svg)](https://threejs.org/)
+[![Vite](https://img.shields.io/badge/bundled%20with-Vite-646cff.svg)](https://vite.dev/)
+
+![Junto — Robot Builder](docs/screenshots/builder.webp)
+
+## Why
+
+Most DH tools start from the table: you type θ, d, a and α and the robot appears. Junto runs
+the exercise the way it is taught — from the sketch to the table:
+
+**build / sketch the chain → place the frames yourself → the tool validates every DH rule →
+it extracts (θ, d, a, α) and checks that the table reproduces the geometry.**
+
+That makes it useful for students meeting the convention for the first time and for a quick
+sanity check on an existing robot layout. Everything runs client-side: no account, no server,
+no data leaves the browser.
 
 ## Features
 
 ### Module 1 — Robot Builder
-- Add **revolute** (cylinder) and **prismatic** (square block + sliding rail) joints with
-  a right-click context menu on the 3D scene: click a face of the base plate, a joint, a
-  link or a prismatic rail end to attach there. The new object snaps to the clicked face
-  with its axis along the face normal.
-- Serial chains alternate joint → link → joint: a joint accepts one outgoing link, a link
-  accepts one child joint, and the base accepts either only while empty. Occupied faces
-  say so in the context menu.
-- **Links are explicit placed beams** (default length 0.4, minimum 0.05; numeric lengths
-  are editable in the right-hand Inspector via the *Numeric* toggle, symbolic `Lᵢ` is shown
-  by default) mounted on their support joint or the base. A link starts at the support
-  joint origin: the clicked face only sets its direction, so `link.length` is the true
-  joint-to-joint distance; its far end and side are valid attach surfaces for the next
-  joint.
-- Select a joint to orient it with the on-object RGB rotation rings or the `RX°/RY°/RZ°`
-  fields in the right-hand Inspector. Delete removes the selected joint or link.
-- **End effector**: violet C-shaped gripper placed from the context menu on a free
-  terminal link end or on the rail end of the last prismatic joint.
-- **Studio rails layout**: left rail with **Model** (Structure) and **Drive**, central
-  canvas, right rail with the **Inspector** and quick-action shortcuts.
-  - Structure: Joints, Links and End effector as separate sections, labeled
-    `J₁…Jₙ` / `L₁…Lₙ`, with support endpoint details for each link.
-  - Drive: θ/d rows with editable numeric inputs and clamped sliders (revolute ±180°,
-    prismatic ±rail travel), with a Reset that only zeroes `q`.
-  - Inspector: selected joint/link/EE properties, axis orientation `RX°/RY°/RZ°`, link
-    length, and Remove.
-- **View cluster** (top-right of canvas): light 3D ViewCube with clickable
-  faces/edges/corners, an **Iso** button and **Snapshot**.
-- **Snapshot**: white-background snapshot with a *Kinematic schematic* overlay — RGB
-  frame triads, double-headed revolute arcs and prismatic arrows, double-arrow link
-  dimensions, and a legend bar. Dense chains automatically switch to a compact export:
-  smaller frames without axis letters, symbol-only tags (`F`/`L`/`θ`/`d`) with leaders,
-  and a clean `LINKS / JOINTS / FRAMES` parameter table below the render.
-- **Presets**: 2R planar, 3R spatial, SCARA.
-- **Persistence**: autosave in `localStorage`; JSON export/import; reset confirmation.
+
+- **Revolute** (cylinder) and **prismatic** (square block on a sliding rail) joints, placed
+  with a right-click context menu on the 3D scene: click a base-plate face, a joint, a link
+  or a rail end to attach there. Objects snap to the clicked face, with the joint axis along
+  the face normal.
+- Serial chains only: joint → link → joint. A joint accepts one outgoing link, a link accepts
+  one child joint, the base accepts either only while empty. Occupied faces say so in the
+  context menu.
+- **Links are explicit placed beams** (default 0.4 m, minimum 0.05 m; length editable in the
+  inspector, symbolic `Lᵢ` by default). A link starts at its support joint origin and
+  `link.length` is the true joint-to-joint distance; its far end and side are valid attach
+  surfaces for the next joint.
+- **End effector**: violet gripper placed on a free terminal link end or on the rail end of
+  the last prismatic joint.
+- **Joint drives**: θ / d sliders per joint (revolute ±180°, prismatic ±rail travel) with a
+  Reset that only zeroes `q`.
+- **Inspector**: axis orientation `RX° / RY° / RZ°`, link length toggle and Remove for the
+  selected object.
+- **Presets**: 2R planar, 3R spatial, SCARA; JSON export / import; autosave in `localStorage`.
 
 ### Module 2 — Frames Lab
-The lab is a two-phase exercise: **place first, check later**.
-- **Placement phase (default)** — the Frames rail on the left lists the anchored `F_b`
-  reference on the base plate first, then the editable `F₀` DH base frame on joint 1, one
-  frame per joint (`F₁ … Fₙ`) and the anchored `F_e` tool reference with neutral state: no
-  validation marks, no DH parameters, no matrix or solution are shown while you position frames.
-- **Frame editing**: select a frame in the list or in the 3D scene; edit local
-  position and RPY in the right-rail frame editor under the DH table, or drag the RGB
-  orientation rings (5° steps). Frames are attached to their joint's distal frame, so
-  they follow the robot as you drive it.
-- **DH check**: when all frames are placed, press **DH check** in the right-rail DH panel. Only
-  then the frames are validated rule by rule and the table is built:
-  - standard: `z_k` on joint `k+1` axis in the same positive direction as the joint,
-    `z_n` on the last joint axis, `x_i ⟂ z_{i-1}`, `x_i ⟂ z_i`, origin on the common
-    normal; `F₀` is validated against joint 1 (same direction and on its axis).
-- After the check the HUD shows valid/invalid states, the frame editor lists
-  the rules, and the DH panel shows a mixed symbolic table (joint variable θ or d,
-  link lengths named `L₁…Lₙ`, including sums such as `L₃ + L₄` when a fixed distance
-  spans adjacent links; symbolic by default, the Numeric toggle in the link Length
-  field switches to numbers; null entries `0`, fixed angles in degrees) plus the
-  `OK` / `error` status pill. Invalid frames are not blocked: the
-  table is still filled, but the status reads `error` until the frame rules pass.
-- **Visibility**: each frame row in the Frames HUD has an eye toggle to hide/show that
-  frame in the viewport without changing the DH computation, plus an **All** toggle in
-  the panel header to hide/show every frame at once. Selecting a frame shows X/Y/Z
-  labels on its axes.
-- **Re-checking**: editing any frame pose (fields, rings) returns to the placement phase
-  and hides the results until **DH check** is pressed again. **Show solution** is available after the check and places all frames on the
-  canonical DH solution.
-- **Persistence**: project schema v2 stores the frames; v1 projects migrate
-  automatically with default frames.
+
+Two-phase exercise — **place first, check later**.
+
+![Junto — Frames Lab](docs/screenshots/frames-lab.webp)
+
+- **Frame list**: the anchored `F_b` base reference, the editable `F₀` DH base frame on
+  joint 1, one frame per joint (`F₁ … Fₙ`) and the anchored `F_e` tool reference. Each row
+  has an eye toggle to hide/show the frame in the viewport, plus `Hide all` / `Show all`.
+- **Frame editing**: select a frame in the list or in the scene, then edit its local offset
+  (`XYZ · m`, relative to its own origin so freshly placed frames read `0, 0, 0`) and
+  `RPY°`, or drag the RGB **rotation rings** in 5° steps. Frames stay attached to their
+  joint's distal frame and follow the robot as you drive it.
+- **DH check**: frames are validated rule by rule only when you press **DH check** — `z_k` on
+  joint `k+1` axis with the same direction, `z_n` on the last joint axis, `x_i ⟂ z_{i-1}`,
+  `x_i ⟂ z_i`, origin on the common normal, and `F₀` on joint 1. Valid frames turn green,
+  invalid ones list the failed rules.
+- **DH table**: mixed symbolic table (joint variable, link lengths `L₁ … Lₙ` and `aᵢ`,
+  fixed angles in degrees, null entries `0`), with per-row and cumulative non-DH residual and
+  an overall `DH check · n of n frames valid` state. Invalid frames are not blocked: the
+  table is still filled but reports the residual.
+- **Show solution**: places every frame on the canonical DH solution for the current sketch.
+- **Re-checking**: editing any frame pose returns to the placement phase and hides the results
+  until **DH check** is run again.
+
+### Snapshot
+
+`Snapshot → Frames → All | Base and End Effector` exports a high-resolution (≈4K-wide) JPG
+with a white background and a *kinematic schematic* overlay drawn on top of the render:
+
+- RGB frame triads with `x / y / z` letters and subscripted `F_b, F₀, F₁ … Fₙ, F_e` names;
+- double-headed link dimensions (symbolic `Lᵢ`), revolute angle arcs `θᵢ` with a single arrow
+  in the rotation sense, prismatic travel arrows `dᵢ`;
+- every label on a white badge; a legend bar with the four annotation types.
+
+The exported frames are the ones you placed, so moving a frame is reflected in the snapshot.
+Selection is cleared automatically before the export.
+
+### Interface
+
+The UI follows the *Foglio* direction: paper background, ink serif headings, sans labels,
+mono data and a single red accent. `View` switches between **Isometric, Top, Bottom, Right,
+Left**. Desktop-first, keyboard-friendly, zero backend.
 
 ## Conventions
 
-Only the standard (distal-frame) Denavit–Hartenberg convention is supported:
-`i = 1..n`, `T = Rz(θ) Tz(d) Tx(a) Rx(α)`.
+Only the **standard (distal-frame) Denavit–Hartenberg** convention is supported:
 
-## Development
+`i = 1..n`, `T = Rz(θ) Tz(d) Tx(a) Rx(α)`
 
-Requires Node.js 22+.
+UI angles are in degrees, the math is in radians.
+
+## Screenshot
+
+![Junto — Snapshot export](docs/screenshots/snapshot.jpg)
+
+*Annotated snapshot exported from the Frames Lab above.*
+
+## Getting started
+
+Requires **Node.js 22+**.
 
 ```bash
 npm install
@@ -92,10 +117,42 @@ npm run dev        # local dev server
 npm run typecheck  # TypeScript checks
 npm test           # unit tests (Vitest)
 npm run build      # production build into dist/
+npm run preview    # serve the production build locally
 ```
 
-The kinematics core lives in `src/domain/` (pure TypeScript, no React or three.js)
-and is covered by unit tests; the 3D viewport uses React Three Fiber.
+## Project structure
+
+```
+src/
+  domain/    pure TypeScript, no React / three.js:
+             dh.ts (4×4 transforms), sketch.ts (kinematics, attachments),
+             frames.ts (frame validation, DH extraction, residual),
+             attach.ts, axes.ts, labels.ts, limits.ts, math.ts, projectParser.ts
+  scene/     React Three Fiber viewport: robot visuals, frame triads and
+             rotation rings, camera rig, ground grid, snapshot annotations + export
+  ui/        Foglio panels and header: chain list, joint drives, inspectors,
+             Frames list, DH table, context menu, reset dialog
+  store.ts   Zustand store + persistence (localStorage, schema v2, JSON import/export)
+  styles.css single stylesheet (design tokens + components)
+docs/screenshots/  images used in this README
+```
+
+The kinematics core lives in `src/domain/` and is covered by unit tests: DH matrix
+round-trips, attachment rules, frame validation and DH extraction on all presets at both
+`q = 0` and `q ≠ 0`.
+
+## Tech stack
+
+React 19 · TypeScript 7 · Vite · three.js with `@react-three/fiber` and `drei` · Zustand ·
+Vitest. Fonts: Source Serif 4 (headings), Archivo (labels), JetBrains Mono (data).
+
+## Roadmap
+
+- [ ] Craig / modified DH convention toggle
+- [ ] 4×4 transform and cumulative `T₀ⁿ` matrix view
+- [ ] Visual hints for candidate geometry (common normals, parallel / intersecting axes)
+- [ ] Guided step-by-step mode
+- [ ] Cloudflare Pages deployment at `junto.sandrini.cc`
 
 ## License
 
