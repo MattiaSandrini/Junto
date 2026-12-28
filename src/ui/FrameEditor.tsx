@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { useAppStore } from '../store'
 import { analyseFrames, DH_BASE_FRAME_ID } from '../domain/frames'
 import { NumInput } from './NumInput'
-import { jointLabel } from './format'
+import { jointLabel } from '../domain/labels'
 
 const DEG = 180 / Math.PI
 

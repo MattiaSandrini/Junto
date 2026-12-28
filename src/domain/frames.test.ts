@@ -1,24 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { createPreset, sketchFK, type Project, type PresetName } from './sketch'
-import { originOf } from './math'
-import {
-  analyseFrames,
-  canonicalFrameLocals,
-  canonicalFrameWorldPoses,
-  frameCandidates,
-  frameWorldPoses,
-  orderedFrames,
-  rotationFromRpy,
-  rpyFromRotation,
-} from './frames'
+import { createPreset, type Project, type PresetName } from './sketch'
+import { originOf, rotationFromRpy, rpyFromRotation } from './math'
+import { analyseFrames, canonicalFrameLocals, orderedFrames } from './frames'
 
 function withFrames(project: Project, q: Record<string, number>): Project {
   const frames = orderedFrames(project)
   const locals = canonicalFrameLocals(project, q)
-  const byId = new Map(frames.map((f) => [f.id, f]))
   return {
     ...project,
-    frames: frames.map((f) => ({ ...byId.get(f.id)!, ...locals[frames.indexOf(f)] })),
+    frames: frames.map((f, index) => (index === 0 ? f : { ...f, ...locals[index] })),
   }
 }
 
@@ -78,25 +68,21 @@ describe('canonical DH frames', () => {
 
   it('places the SCARA standard frames on the joint axes', () => {
     const project = withFrames({ ...createPreset('SCARA') }, {})
-    const fk = sketchFK(project, {})
-    const poses = frameWorldPoses(project, fk)
+    const poses = analyseFrames(project, {}).frames
     // z0 on joint1, z1 on joint2 (parallel offset 0.55), z2 on joint3 (offset 0.45)
     expect(originOf(poses[1].world)[0]).toBeCloseTo(0.55, 5)
     expect(originOf(poses[2].world)[0]).toBeCloseTo(1.0, 5)
     expect(poses[3].label).toBe('F₃')
   })
 
-  it('offers canonical targets only when the frame differs from the solution', () => {
-    const raw = createPreset('3R spatial')
-    const candidates = frameCandidates(raw, {}, 1)
-    expect(candidates.some((c) => c.id === 'canonical')).toBe(true)
-    // Support target is hidden while the default frame already sits on it.
-    expect(candidates.some((c) => c.id === 'support')).toBe(false)
-
-    const solved = withFrames(raw, {})
-    const solvedCandidates = frameCandidates(solved, {}, 1)
-    expect(solvedCandidates.some((c) => c.id === 'canonical')).toBe(false)
-    expect(solvedCandidates.some((c) => c.id === 'support')).toBe(true)
+  it('keeps F_b anchored at the world origin', () => {
+    const p = createPreset('2R planar')
+    const qs: Record<string, number>[] = [{}, { '2r-j1': 0.7, '2r-j2': -0.4 }]
+    for (const q of qs) {
+      const analysis = analyseFrames(p, q)
+      expect(analysis.frames[0].frame.jointId).toBeNull()
+      expect(originOf(analysis.frames[0].world)).toEqual([0, 0, 0])
+    }
   })
 
   it('works for a single joint chain', () => {
@@ -105,7 +91,7 @@ describe('canonical DH frames', () => {
     const fixed = withFrames(one, {})
     const analysis = analyseFrames(fixed, {})
     expect(analysis.frames.every((f) => f.valid)).toBe(true)
-    expect(canonicalFrameWorldPoses(fixed, {})).toHaveLength(2)
+    expect(canonicalFrameLocals(fixed, {})).toHaveLength(2)
   })
 
   it('detects a frame that does not follow the rules', () => {

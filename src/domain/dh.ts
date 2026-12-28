@@ -34,8 +34,8 @@ export function dhTransform(params: DHParams): Mat4 {
 
 /**
  * Extract the four DH parameters from a homogeneous transform.
- * Exact when T has the standard DH structure; for arbitrary transforms the
- * values are a best-effort projection (residual stays visible in the UI).
+ * Exact when T has the standard DH structure; for arbitrary transforms it
+ * returns the best decomposition and callers check the residual.
  */
 export function decomposeDH(T: Mat4): DHParams {
   const theta = Math.atan2(T[4], T[0])

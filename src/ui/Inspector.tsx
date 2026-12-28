@@ -1,7 +1,8 @@
 import { useAppStore } from '../store'
 import { JointAngles } from './JointAngles'
 import { NumInput } from './NumInput'
-import { endpointLabel, jointLabel, linkLabel } from './format'
+import { endpointLabel } from './format'
+import { jointLabel, linkLabel } from '../domain/labels'
 
 export function Inspector() {
   const project = useAppStore((s) => s.project)

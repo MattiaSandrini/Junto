@@ -3,11 +3,11 @@ import {
   createPreset,
   defaultFramesFor,
   insertJoint,
-  parseProject,
   removeJoint,
   sketchFK,
   type Project,
 } from './sketch'
+import { parseProject } from './projectParser'
 import {
   alignZToAxis,
   approxEqualVec,

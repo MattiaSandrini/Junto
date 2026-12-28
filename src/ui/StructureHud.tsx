@@ -1,5 +1,6 @@
 import { useAppStore } from '../store'
-import { jointLabel, linkEndpoints, linkLabel } from './format'
+import { linkEndpoints } from './format'
+import { jointLabel, linkLabel } from '../domain/labels'
 
 export function StructureHud() {
   const project = useAppStore((s) => s.project)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import { transformPoint, type Mat4, type Vec3 } from '../domain/math'
+import { parseFrameLabel } from '../domain/labels'
 
 export interface FrameLabelItem {
   key: string
@@ -73,15 +74,11 @@ export function FrameLabels({ labels }: { labels: FrameLabelItem[] }) {
       el.textContent = ''
       const text = document.createElement('span')
       text.className = 'frame-label-text'
-      const parts = /^F(?:_([A-Za-z]+)|([₀₁₂₃₄₅₆₇₈₉]+))$/.exec(item.text)
-      if (parts) {
+      const parsedSub = parseFrameLabel(item.text)
+      if (parsedSub !== null) {
         text.append('F')
         const sub = document.createElement('sub')
-        sub.textContent =
-          parts[1] ??
-          parts[2].replace(/[₀-₉]/g, (d) =>
-            String('₀₁₂₃₄₅₆₇₈₉'.indexOf(d)),
-          )
+        sub.textContent = parsedSub
         text.append(sub)
       } else {
         text.textContent = item.text

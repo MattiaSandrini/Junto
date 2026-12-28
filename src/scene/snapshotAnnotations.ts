@@ -6,14 +6,8 @@ import {
   type Mat4,
   type Vec3,
 } from '../domain/math'
-import {
-  linkFrame,
-  sketchFK,
-  type Project,
-  type SketchPose,
-} from '../domain/sketch'
-import { frameLabel } from '../domain/frames'
-import { linkLabel } from '../ui/format'
+import { linkFrame, sketchFK, type Project } from '../domain/sketch'
+import { frameLabel, linkLabel } from '../domain/labels'
 
 export interface ScreenPoint {
   x: number
@@ -21,7 +15,7 @@ export interface ScreenPoint {
   z?: number
 }
 
-export type ProjectPoint = (p: Vec3) => ScreenPoint
+type ProjectPoint = (p: Vec3) => ScreenPoint
 
 const AXIS_COLORS = ['#dc2626', '#16a34a', '#2563eb'] as const
 const ROT_COLOR = '#7c3aed'
@@ -617,10 +611,9 @@ export function drawSnapshotAnnotations(
   projectData: Project,
   q: Record<string, number>,
   contentHeight = 0,
-  fkInput?: SketchPose,
 ) {
   const viewH = contentHeight > 0 ? contentHeight : ctx.canvas.height
-  const fk = fkInput ?? sketchFK(projectData, q)
+  const fk = sketchFK(projectData, q)
   const compact = isCompactProject(projectData)
   const labels: PendingLabel[] = []
   const names: PendingName[] = []

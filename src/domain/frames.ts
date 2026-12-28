@@ -1,9 +1,4 @@
-import {
-  decomposeDH,
-  dhTransform,
-  wrapAngle,
-  type DHParams,
-} from './dh'
+import { decomposeDH, dhTransform, type DHParams } from './dh'
 import {
   add,
   column,
@@ -16,12 +11,14 @@ import {
   normalize,
   originOf,
   rotationFromRpy,
+  rpyFromRotation,
   scale,
   sub,
   translation,
   type Mat4,
   type Vec3,
 } from './math'
+import { frameLabel, subscript } from './labels'
 import {
   defaultFramesFor,
   sketchFK,
@@ -30,40 +27,12 @@ import {
   type SketchPose,
 } from './sketch'
 
-export const FRAME_TOL_ANGLE = 1e-3
-export const FRAME_TOL_DIST = 1e-3
-
-const SUBSCRIPTS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉']
-
-export function subscript(n: number): string {
-  return String(n)
-    .split('')
-    .map((c) => SUBSCRIPTS[Number(c)] ?? c)
-    .join('')
-}
+const FRAME_TOL_ANGLE = 1e-3
+const FRAME_TOL_DIST = 1e-3
 
 /* ------------------------------------------------------------------ */
-/* Rotation helpers (R = Rz(rz) * Ry(ry) * Rx(rx))                     */
+/* Frame ordering and world poses                                      */
 /* ------------------------------------------------------------------ */
-
-export { rotationFromRpy } from './math'
-
-export function rpyFromRotation(m: Mat4): Vec3 {
-  const r20 = Math.max(-1, Math.min(1, m[8]))
-  const ry = Math.asin(-r20)
-  const cy = Math.cos(ry)
-  let rx: number
-  let rz: number
-  if (Math.abs(cy) > 1e-8) {
-    rx = Math.atan2(m[9], m[10])
-    rz = Math.atan2(m[4], m[0])
-  } else {
-    // Gimbal lock: choose rx = 0 and put the whole angle into rz.
-    rx = 0
-    rz = Math.atan2(-m[1], m[5])
-  }
-  return [wrapAngle(rx), wrapAngle(ry), wrapAngle(rz)]
-}
 
 function localMatrixOf(frame: Pick<Frame, 'position' | 'rpy'>): Mat4 {
   return mul(translation(frame.position[0], frame.position[1], frame.position[2]), rotationFromRpy(frame.rpy))
@@ -72,20 +41,6 @@ function localMatrixOf(frame: Pick<Frame, 'position' | 'rpy'>): Mat4 {
 /* ------------------------------------------------------------------ */
 /* Frame ordering and world poses                                      */
 /* ------------------------------------------------------------------ */
-
-const SUBSCRIPT_DIGITS = '₀₁₂₃₄₅₆₇₈₉'
-
-/** Frame display name: base is F_b, joints use F with a subscript number (F₁, Fₙ). */
-export function frameLabel(index: number): string {
-  if (index === 0) return 'F_b'
-  return (
-    'F' +
-    String(index)
-      .split('')
-      .map((c) => SUBSCRIPT_DIGITS[Number(c)] ?? c)
-      .join('')
-  )
-}
 
 /** Frames in chain order: F_b (base) followed by F₁..Fₙ aligned with the joints. */
 export function orderedFrames(project: Project): Frame[] {
@@ -112,7 +67,7 @@ export interface FramePose {
 export const DH_BASE_FRAME_ID = 'frame-dh-base'
 
 /** Canonical DH frame F0 on joint 1 (origin on joint 1, z along joint 1, x perpendicular). */
-export function implicitBaseWorldPose(fk: SketchPose): Mat4 {
+function implicitBaseWorldPose(fk: SketchPose): Mat4 {
   const lines = jointLines(fk)
   if (lines.length === 0) return identity()
   return frameFromXZ(lines[0].p, perpendicularTo(lines[0].z), lines[0].z)
@@ -135,7 +90,7 @@ export function frame0LocalPose(
 }
 
 /** F0 world pose: local pose attached to joint 1's proximal frame. */
-export function frame0WorldPose(project: Project, fk: SketchPose): Mat4 {
+function frame0WorldPose(project: Project, fk: SketchPose): Mat4 {
   const j1 = fk.joints[0]
   if (!j1) return identity()
   return mul(j1.proximal, localMatrixOf(frame0LocalPose(project, fk)))
@@ -151,12 +106,11 @@ export function canonicalFrame0Local(
   return localPoseFromWorld(implicitBaseWorldPose(fk), fk.joints[0].proximal)
 }
 
-export function frameWorldPoses(project: Project, fk: SketchPose): FramePose[] {
+function frameWorldPoses(project: Project, fk: SketchPose): FramePose[] {
   const frames = orderedFrames(project)
-  const baseWorld = implicitBaseWorldPose(fk)
   return frames.map((frame, index) => {
-    const support = index === 0 ? identity() : fk.joints[index - 1].distal
-    const world = index === 0 ? baseWorld : mul(support, localMatrixOf(frame))
+    const support = supportWorldForFrameIndex(fk, index)
+    const world = index === 0 ? identity() : mul(support, localMatrixOf(frame))
     return {
       frame,
       index,
@@ -166,11 +120,11 @@ export function frameWorldPoses(project: Project, fk: SketchPose): FramePose[] {
   })
 }
 
-export function supportWorldForFrameIndex(fk: SketchPose, index: number): Mat4 {
+function supportWorldForFrameIndex(fk: SketchPose, index: number): Mat4 {
   return index === 0 ? identity() : fk.joints[index - 1].distal
 }
 
-export function localPoseFromWorld(
+function localPoseFromWorld(
   world: Mat4,
   support: Mat4,
 ): { position: Vec3; rpy: Vec3 } {
@@ -253,7 +207,7 @@ function frameFromXZ(origin: Vec3, x: Vec3, z: Vec3): Mat4 {
 /* Canonical frame solution                                            */
 /* ------------------------------------------------------------------ */
 
-export function canonicalFrameWorldPoses(
+function canonicalFrameWorldPoses(
   project: Project,
   q: Record<string, number>,
 ): Mat4[] {
@@ -294,59 +248,6 @@ export function canonicalFrameLocals(
   const fk = sketchFK(project, q)
   const worlds = canonicalFrameWorldPoses(project, q)
   return worlds.map((world, index) => localPoseFromWorld(world, supportWorldForFrameIndex(fk, index)))
-}
-
-export interface FrameCandidate {
-  id: string
-  label: string
-  world: Mat4
-  local: { position: Vec3; rpy: Vec3 }
-}
-
-function samePose(a: Mat4, b: Mat4): boolean {
-  let max = 0
-  for (let i = 0; i < 12; i++) if (i !== 3 && i !== 7 && i !== 11) max = Math.max(max, Math.abs(a[i] - b[i]))
-  for (let i = 0; i < 3; i++) max = Math.max(max, Math.abs(a[3 + i * 4] - b[3 + i * 4]))
-  return max < 1e-5
-}
-
-export function frameCandidates(
-  project: Project,
-  q: Record<string, number>,
-  frameIndex: number,
-): FrameCandidate[] {
-  const fk = sketchFK(project, q)
-  const worlds = canonicalFrameWorldPoses(project, q)
-  const world = worlds[frameIndex]
-  if (!world) return []
-  const support = supportWorldForFrameIndex(fk, frameIndex)
-  const local = localPoseFromWorld(world, support)
-  const n = project.joints.length
-  const canonicalLabel =
-    frameIndex === 0
-      ? 'DH base frame'
-      : frameIndex === n
-        ? project.eePlaced
-          ? 'DH end-effector'
-          : 'DH last frame'
-        : 'DH common normal'
-  const currentWorld =
-    frameWorldPoses(project, fk)[frameIndex]?.world ?? world
-  const out: FrameCandidate[] = []
-  if (!samePose(world, currentWorld)) {
-    out.push({ id: 'canonical', label: canonicalLabel, world, local })
-  }
-  const supportWorld = support
-  const supportLocal = localPoseFromWorld(supportWorld, support)
-  if (!samePose(world, supportWorld) && !samePose(supportWorld, currentWorld)) {
-    out.push({
-      id: 'support',
-      label: frameIndex === 0 ? 'World origin' : `Joint ${frameIndex} frame`,
-      world: supportWorld,
-      local: supportLocal,
-    })
-  }
-  return out
 }
 
 /* ------------------------------------------------------------------ */

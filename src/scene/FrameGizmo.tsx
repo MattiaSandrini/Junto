@@ -3,7 +3,7 @@ import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { Matrix4, Plane, Raycaster, Vector2, Vector3, type Group } from 'three'
 import { useAppStore } from '../store'
 import { dot, rotationX, rotationY, rotationZ, mul, type Mat4, type Vec3 } from '../domain/math'
-import { rotationFromRpy, rpyFromRotation } from '../domain/frames'
+import { rotationFromRpy, rpyFromRotation } from '../domain/math'
 import type { PoseProp } from './transform'
 
 type RingAxis = 'x' | 'y' | 'z'

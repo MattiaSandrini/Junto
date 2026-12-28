@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
 import { useAppStore } from '../store'
 import { analyseFrames, orderedFrames } from '../domain/frames'
-import { fmt, linkLabel, subNum } from './format'
+import { fmt } from './format'
+import { linkLabel, subscript } from '../domain/labels'
 
 const DEG = 180 / Math.PI
-const sub = subNum
+const sub = subscript
 
 const EPS = 1e-4
 

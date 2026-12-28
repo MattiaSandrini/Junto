@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useAppStore } from '../store'
-import { PRESET_NAMES, parseProject, type PresetName } from '../domain/sketch'
+import { PRESET_NAMES, type PresetName } from '../domain/sketch'
+import { parseProject } from '../domain/projectParser'
 import { ResetConfirm } from './ResetConfirm'
 
 export function TopBar() {

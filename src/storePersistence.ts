@@ -1,4 +1,5 @@
-import { parseProject, type Project } from './domain/sketch'
+import { parseProject } from './domain/projectParser'
+import type { Project } from './domain/sketch'
 
 export const STORAGE_KEY = 'junto.project.v1'
 

@@ -2,7 +2,7 @@ import { FrameName } from './FrameName'
 import { useMemo } from 'react'
 import { useAppStore } from '../store'
 import { analyseFrames, DH_BASE_FRAME_ID } from '../domain/frames'
-import { jointLabel } from './format'
+import { jointLabel } from '../domain/labels'
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
   return (
