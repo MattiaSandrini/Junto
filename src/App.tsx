@@ -1,16 +1,34 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { useAppStore, usePreviewProject } from './store'
+import { useAppStore, usePreviewProject, type ViewName } from './store'
 import { JuntoScene } from './scene/JuntoScene'
-import { sketchFK, PRESET_NAMES, parseProject, type PresetName } from './domain/sketch'
+import { CameraRig, SnapshotBridge } from './scene/CameraRig'
+import { sketchFK, PRESET_NAMES, parseProject, type PresetName, type Project } from './domain/sketch'
 import type { DHConvention } from './domain/dh'
 import type { Vec3 } from './domain/math'
+
+const VIEW_BUTTONS: { view: ViewName; label: string }[] = [
+  { view: 'iso', label: 'Iso' },
+  { view: 'top', label: 'Top' },
+  { view: 'front', label: 'Front' },
+  { view: 'right', label: 'Right' },
+  { view: 'left', label: 'Left' },
+  { view: 'back', label: 'Back' },
+  { view: 'bottom', label: 'Bottom' },
+]
 
 function fmt(value: number, digits = 3): string {
   if (!Number.isFinite(value)) return '0'
   const r = Number(value.toFixed(digits))
   return String(r)
+}
+
+function endpointLabel(project: Project, ref: string): string {
+  if (ref === 'base') return 'Base'
+  if (ref === 'ee') return 'EE'
+  const idx = project.joints.findIndex((j) => j.id === ref)
+  return idx >= 0 ? `J${idx + 1}` : '?'
 }
 
 function NumInput({
@@ -166,7 +184,7 @@ function TopBar() {
 
 function ChainPanel() {
   const project = useAppStore((s) => s.project)
-  const selectedJointId = useAppStore((s) => s.selectedJointId)
+  const selection = useAppStore((s) => s.selection)
   const draft = useAppStore((s) => s.draft)
   const selectJoint = useAppStore((s) => s.selectJoint)
   const beginAdd = useAppStore((s) => s.beginAdd)
@@ -183,9 +201,9 @@ function ChainPanel() {
           <li key={joint.id}>
             <button
               type="button"
-              className={`chain-row${joint.id === selectedJointId ? ' selected' : ''}${
-                draft && draft.parentIndex === index ? ' parent-hint' : ''
-              }`}
+              className={`chain-row${
+                selection?.kind === 'joint' && selection.id === joint.id ? ' selected' : ''
+              }${draft && draft.parentIndex === index ? ' parent-hint' : ''}`}
               onClick={() => selectJoint(joint.id)}
             >
               <span className={`badge ${joint.type}`}>{joint.type === 'revolute' ? 'R' : 'P'}</span>
@@ -219,6 +237,83 @@ function ChainPanel() {
         </button>
       </div>
     </section>
+  )
+}
+
+function LinksPanel() {
+  const project = useAppStore((s) => s.project)
+  const selection = useAppStore((s) => s.selection)
+  const selectLink = useAppStore((s) => s.selectLink)
+  const addLink = useAppStore((s) => s.addLink)
+  const removeLink = useAppStore((s) => s.removeLink)
+
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Links</h2>
+        <button className="btn small" type="button" onClick={addLink}>
+          + Link
+        </button>
+      </div>
+      <ul className="chain-list">
+        {project.links.map((link, i) => (
+          <li key={link.id}>
+            <button
+              type="button"
+              className={`chain-row${
+                selection?.kind === 'link' && selection.id === link.id ? ' selected link-sel' : ''
+              }`}
+              onClick={() => selectLink(link.id)}
+            >
+              <span className="link-tag">L{i + 1}</span>
+              <span className="link-endpoints">
+                {endpointLabel(project, link.from)} → {endpointLabel(project, link.to)}
+              </span>
+              <span
+                role="button"
+                tabIndex={-1}
+                className="remove"
+                title="Remove link"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  removeLink(link.id)
+                }}
+              >
+                ×
+              </span>
+            </button>
+          </li>
+        ))}
+        {project.links.length === 0 && (
+          <li className="empty">No links. Add one to connect two endpoints.</li>
+        )}
+      </ul>
+      <p className="hint">
+        Links are visual beams: choose which two joints (or base / end effector) each one
+        connects, here or in the 3D view.
+      </p>
+    </section>
+  )
+}
+
+function EndpointSelect({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const project = useAppStore((s) => s.project)
+  return (
+    <select className="full" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="base">Base</option>
+      {project.joints.map((j, i) => (
+        <option key={j.id} value={j.id}>
+          J{i + 1} · {j.type}
+        </option>
+      ))}
+      <option value="ee">End effector</option>
+    </select>
   )
 }
 
@@ -304,11 +399,40 @@ function AddJointPanel() {
 
 function Inspector() {
   const project = useAppStore((s) => s.project)
-  const selectedJointId = useAppStore((s) => s.selectedJointId)
+  const selection = useAppStore((s) => s.selection)
   const updateJoint = useAppStore((s) => s.updateJoint)
   const updateToolOffset = useAppStore((s) => s.updateToolOffset)
+  const updateLink = useAppStore((s) => s.updateLink)
+  const removeLink = useAppStore((s) => s.removeLink)
 
-  const index = project.joints.findIndex((j) => j.id === selectedJointId)
+  if (selection?.kind === 'link') {
+    const linkIndex = project.links.findIndex((l) => l.id === selection.id)
+    const link = linkIndex >= 0 ? project.links[linkIndex] : null
+    if (!link) return null
+    return (
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Link L{linkIndex + 1}</h2>
+          <button className="btn small" type="button" onClick={() => removeLink(link.id)}>
+            Remove
+          </button>
+        </div>
+        <div className="subhead">Attach from</div>
+        <EndpointSelect value={link.from} onChange={(from) => updateLink(link.id, { from })} />
+        <div className="subhead">Attach to</div>
+        <EndpointSelect value={link.to} onChange={(to) => updateLink(link.id, { to })} />
+        <p className="hint">
+          Links are visual only: the beam runs between the two chosen joint origins and does
+          not change the kinematics.
+        </p>
+      </section>
+    )
+  }
+
+  const index =
+    selection?.kind === 'joint'
+      ? project.joints.findIndex((j) => j.id === selection.id)
+      : -1
   const joint = index >= 0 ? project.joints[index] : null
 
   return (
@@ -367,7 +491,11 @@ function Inspector() {
               <button
                 className="btn small"
                 type="button"
-                onClick={() => updateJoint(joint.id, { type: joint.type === 'revolute' ? 'prismatic' : 'revolute' })}
+                onClick={() =>
+                  updateJoint(joint.id, {
+                    type: joint.type === 'revolute' ? 'prismatic' : 'revolute',
+                  })
+                }
               >
                 Switch to {joint.type === 'revolute' ? 'prismatic' : 'revolute'}
               </button>
@@ -394,8 +522,8 @@ function ConfigPanel() {
   const q = useAppStore((s) => s.q)
   const setQ = useAppStore((s) => s.setQ)
   const resetQ = useAppStore((s) => s.resetQ)
-
   const preview = usePreviewProject()
+
   const ee = useMemo(() => sketchFK(preview.project, q).eeOrigin, [preview.project, q])
 
   return (
@@ -454,6 +582,34 @@ function ConfigPanel() {
   )
 }
 
+function ViewBar() {
+  const setView = useAppStore((s) => s.setView)
+  const requestSnapshot = useAppStore((s) => s.requestSnapshot)
+  return (
+    <div className="view-bar">
+      {VIEW_BUTTONS.map((b) => (
+        <button
+          key={b.view}
+          className="btn small view-btn"
+          type="button"
+          onClick={() => setView(b.view)}
+        >
+          {b.label}
+        </button>
+      ))}
+      <span className="view-sep" />
+      <button
+        className="btn small view-btn"
+        type="button"
+        onClick={requestSnapshot}
+        title="Save the current 3D view as JPEG on a white background"
+      >
+        Save JPG
+      </button>
+    </div>
+  )
+}
+
 export default function App() {
   const draft = useAppStore((s) => s.draft)
   return (
@@ -462,17 +618,24 @@ export default function App() {
       <div className="workspace">
         <aside className="sidebar">
           <ChainPanel />
+          <LinksPanel />
           {draft ? <AddJointPanel /> : <Inspector />}
         </aside>
         <main className="viewport">
-          <Canvas camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}>
+          <Canvas
+            gl={{ preserveDrawingBuffer: true, antialias: true }}
+            camera={{ position: [1.6, 1.3, 2.05], fov: 42 }}
+          >
             <color attach="background" args={['#101216']} />
             <ambientLight intensity={0.55} />
             <directionalLight position={[4, 7, 3]} intensity={1.5} />
             <directionalLight position={[-3, 2, -4]} intensity={0.45} />
             <JuntoScene />
-            <OrbitControls makeDefault target={[0, 0.28, 0]} />
+            <CameraRig />
+            <SnapshotBridge />
+            <OrbitControls makeDefault enableDamping={false} target={[0, 0.28, 0]} />
           </Canvas>
+          <ViewBar />
         </main>
         <aside className="rightbar">
           <ConfigPanel />

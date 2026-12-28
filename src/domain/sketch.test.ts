@@ -3,6 +3,7 @@ import {
   createPreset,
   insertJoint,
   parseProject,
+  removeJoint,
   sketchFK,
   type Project,
 } from './sketch'
@@ -50,6 +51,7 @@ describe('sketchFK', () => {
       schemaVersion: 1,
       convention: 'standard',
       joints: [],
+      links: [],
       tool: { offset: [0.1, 0.2, 0.3] },
     }
     const fk = sketchFK(p)
@@ -85,6 +87,7 @@ describe('sketchFK', () => {
           axis: [1, 1, 0],
         },
       ],
+      links: [],
       tool: { offset: [0, 0, 0] },
     }
     const fk = sketchFK(p, { p1: 2 })
@@ -155,6 +158,68 @@ describe('insertJoint', () => {
     expect(hi.joints[hi.joints.length - 1].id).toBe('new')
     const lo = insertJoint(base, -50, mk('new'))
     expect(lo.joints[0].id).toBe('new')
+  })
+})
+
+describe('links', () => {
+  const mk = (id: string) => ({
+    id,
+    type: 'revolute' as const,
+    offset: [0, 0, 0] as Vec3,
+    axis: [0, 0, 1] as Vec3,
+  })
+
+  it('creates default chain links for presets', () => {
+    const p = createPreset('2R planar')
+    expect(p.links.map((l) => [l.from, l.to])).toEqual([
+      ['base', '2r-j1'],
+      ['2r-j1', '2r-j2'],
+      ['2r-j2', 'ee'],
+    ])
+  })
+
+  it('rewires the chain edge on insert', () => {
+    const base = createPreset('2R planar')
+    const mid = insertJoint(base, 0, mk('new'))
+    expect(mid.links.some((l) => l.from === '2r-j1' && l.to === '2r-j2')).toBe(false)
+    expect(mid.links.some((l) => l.from === '2r-j1' && l.to === 'new')).toBe(true)
+    expect(mid.links.some((l) => l.from === 'new' && l.to === '2r-j2')).toBe(true)
+    expect(new Set(mid.links.map((l) => l.id)).size).toBe(mid.links.length)
+
+    const atBase = insertJoint(base, -1, mk('new'))
+    expect(atBase.links.some((l) => l.from === 'base' && l.to === 'new')).toBe(true)
+    expect(atBase.links.some((l) => l.from === 'new' && l.to === '2r-j1')).toBe(true)
+
+    const atEnd = insertJoint(base, 1, mk('new'))
+    expect(atEnd.links.some((l) => l.from === '2r-j2' && l.to === 'new')).toBe(true)
+    expect(atEnd.links.some((l) => l.from === 'new' && l.to === 'ee')).toBe(true)
+  })
+
+  it('removes links on joint removal and reconnects neighbors', () => {
+    const base = createPreset('3R spatial')
+    const removed = removeJoint(base, '3r-j2')
+    expect(removed.joints.map((j) => j.id)).toEqual(['3r-j1', '3r-j3'])
+    expect(removed.links.some((l) => l.from === '3r-j2' || l.to === '3r-j2')).toBe(false)
+    expect(removed.links.some((l) => l.from === '3r-j1' && l.to === '3r-j3')).toBe(true)
+  })
+
+  it('migrates projects without a links field', () => {
+    const p = createPreset('2R planar')
+    const raw = JSON.parse(JSON.stringify(p))
+    delete raw.links
+    const parsed = parseProject(JSON.stringify(raw))
+    expect(parsed.links.map((l) => [l.from, l.to])).toEqual([
+      ['base', '2r-j1'],
+      ['2r-j1', '2r-j2'],
+      ['2r-j2', 'ee'],
+    ])
+  })
+
+  it('rejects links with unknown endpoints', () => {
+    const p = createPreset('2R planar')
+    const raw = JSON.parse(JSON.stringify(p))
+    raw.links[0].to = 'ghost'
+    expect(() => parseProject(JSON.stringify(raw))).toThrow(/unknown endpoint/i)
   })
 })
 

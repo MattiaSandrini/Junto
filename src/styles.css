@@ -389,3 +389,46 @@ select.full {
   line-height: 1.45;
   margin: 10px 0 0;
 }
+
+.view-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(20, 23, 28, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  backdrop-filter: blur(4px);
+}
+
+.view-btn {
+  padding: 4px 7px;
+}
+
+.view-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
+.link-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-2);
+  background: rgba(255, 209, 102, 0.12);
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+
+.link-endpoints {
+  font-size: 12px;
+}
+
+.chain-row.link-sel {
+  border-color: rgba(255, 209, 102, 0.55);
+  background: rgba(255, 209, 102, 0.08);
+}

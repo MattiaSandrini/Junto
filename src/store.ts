@@ -3,10 +3,14 @@ import { create } from 'zustand'
 import {
   createPreset,
   insertJoint,
+  makeLink,
   nextJointId,
   parseProject,
+  removeJoint,
   type Joint,
   type JointType,
+  type Link,
+  type LinkEndpoint,
   type PresetName,
   type Project,
 } from './domain/sketch'
@@ -14,6 +18,12 @@ import type { DHConvention } from './domain/dh'
 import type { Vec3 } from './domain/math'
 
 const STORAGE_KEY = 'junto.project.v1'
+
+export type ViewName = 'iso' | 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right'
+
+export type Selection =
+  | { kind: 'joint'; id: string }
+  | { kind: 'link'; id: string }
 
 interface StoredState {
   project: Project
@@ -49,9 +59,12 @@ export interface DraftJoint {
 interface AppState {
   project: Project
   q: Record<string, number>
-  selectedJointId: string | null
+  selection: Selection | null
   draft: DraftJoint | null
+  viewRequest: { view: ViewName; nonce: number } | null
+  snapshotNonce: number
   selectJoint: (id: string | null) => void
+  selectLink: (id: string) => void
   beginAdd: (type: JointType) => void
   updateDraft: (patch: Partial<DraftJoint>) => void
   cancelDraft: () => void
@@ -59,11 +72,16 @@ interface AppState {
   removeJoint: (id: string) => void
   updateJoint: (id: string, patch: Partial<Pick<Joint, 'type' | 'offset' | 'axis'>>) => void
   updateToolOffset: (offset: Vec3) => void
+  addLink: () => void
+  updateLink: (id: string, patch: Partial<Pick<Link, 'from' | 'to'>>) => void
+  removeLink: (id: string) => void
   setConvention: (convention: DHConvention) => void
   setQ: (id: string, value: number) => void
   resetQ: () => void
   loadPreset: (name: PresetName) => void
   setProject: (project: Project) => void
+  setView: (view: ViewName) => void
+  requestSnapshot: () => void
 }
 
 const initial = loadStored() ?? (() => {
@@ -71,18 +89,33 @@ const initial = loadStored() ?? (() => {
   return { project, q: {} as Record<string, number> }
 })()
 
+const firstJointSelection = (project: Project): Selection | null => {
+  const first = project.joints[0]
+  return first ? { kind: 'joint', id: first.id } : null
+}
+
 export const useAppStore = create<AppState>((set) => ({
   project: initial.project,
   q: initial.q,
-  selectedJointId: initial.project.joints[0]?.id ?? null,
+  selection: firstJointSelection(initial.project),
   draft: null,
+  viewRequest: null,
+  snapshotNonce: 0,
 
-  selectJoint: (id) => set({ selectedJointId: id, draft: null }),
+  selectJoint: (id) =>
+    set({
+      selection: id ? { kind: 'joint', id } : null,
+      draft: null,
+    }),
+
+  selectLink: (id) => set({ selection: { kind: 'link', id }, draft: null }),
 
   beginAdd: (type) =>
     set((state) => {
       const joints = state.project.joints
-      const selectedIndex = joints.findIndex((j) => j.id === state.selectedJointId)
+      const sel = state.selection
+      const selectedIndex =
+        sel && sel.kind === 'joint' ? joints.findIndex((j) => j.id === sel.id) : -1
       const parentIndex = selectedIndex >= 0 ? selectedIndex : joints.length - 1
       return {
         draft: {
@@ -113,26 +146,26 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         project: insertJoint(state.project, draft.parentIndex, joint),
         q: { ...state.q, [id]: 0 },
-        selectedJointId: id,
+        selection: { kind: 'joint', id },
         draft: null,
       }
     }),
 
   removeJoint: (id) =>
     set((state) => {
-      const joints = state.project.joints.filter((j) => j.id !== id)
+      const project = removeJoint(state.project, id)
       const q = { ...state.q }
       delete q[id]
-      const selected =
-        state.selectedJointId === id
-          ? (joints[0]?.id ?? null)
-          : state.selectedJointId
-      return {
-        project: { ...state.project, joints },
-        q,
-        selectedJointId: selected,
-        draft: state.draft && joints.length === 0 ? null : state.draft,
-      }
+      const sel = state.selection
+      const selection =
+        sel && sel.kind === 'joint' && sel.id === id
+          ? firstJointSelection(project)
+          : sel && sel.kind === 'link'
+            ? project.links.some((l) => l.id === sel.id)
+              ? sel
+              : firstJointSelection(project)
+            : sel
+      return { project, q, selection }
     }),
 
   updateJoint: (id, patch) =>
@@ -148,6 +181,36 @@ export const useAppStore = create<AppState>((set) => ({
       project: { ...state.project, tool: { offset } },
     })),
 
+  addLink: () =>
+    set((state) => {
+      const joints = state.project.joints
+      const from: LinkEndpoint = joints.length > 0 ? joints[joints.length - 1].id : 'base'
+      const link = makeLink(state.project.links, from, 'ee')
+      return {
+        project: { ...state.project, links: [...state.project.links, link] },
+        selection: { kind: 'link', id: link.id },
+        draft: null,
+      }
+    }),
+
+  updateLink: (id, patch) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        links: state.project.links.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+      },
+    })),
+
+  removeLink: (id) =>
+    set((state) => {
+      const links = state.project.links.filter((l) => l.id !== id)
+      const sel = state.selection
+      return {
+        project: { ...state.project, links },
+        selection: sel && sel.kind === 'link' && sel.id === id ? null : sel,
+      }
+    }),
+
   setConvention: (convention) =>
     set((state) => ({ project: { ...state.project, convention } })),
 
@@ -161,7 +224,7 @@ export const useAppStore = create<AppState>((set) => ({
       return {
         project,
         q: {},
-        selectedJointId: project.joints[0]?.id ?? null,
+        selection: firstJointSelection(project),
         draft: null,
       }
     }),
@@ -170,9 +233,17 @@ export const useAppStore = create<AppState>((set) => ({
     set({
       project,
       q: {},
-      selectedJointId: project.joints[0]?.id ?? null,
+      selection: firstJointSelection(project),
       draft: null,
     }),
+
+  setView: (view) =>
+    set((state) => ({
+      viewRequest: { view, nonce: (state.viewRequest?.nonce ?? 0) + 1 },
+    })),
+
+  requestSnapshot: () =>
+    set((state) => ({ snapshotNonce: state.snapshotNonce + 1 })),
 }))
 
 let saveTimer: number | undefined

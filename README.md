@@ -16,8 +16,12 @@ from joints and links, then assign the reference frames yourself and derive the 
   Inserting mid-chain keeps the chain serial: downstream joints move with the new joint.
 - Edit every joint's offset and axis direction in place, with quick axis presets
   (Z/X/Y, flip) and joint type switch.
-- Stylized links automatically connect consecutive joints.
+- **Links are explicit and selectable**: add a link and pick which two joints it
+  connects (the base and the end effector are valid endpoints too). Click a beam in
+  3D or its row in the list to edit the endpoints.
 - Joint sliders for the configuration `q` with live forward kinematics.
+- CAD-style views (iso, top, bottom, front, back, left, right) and **Save JPG** of the
+  current 3D view on a white background.
 - Built-in presets: 2R planar, 3R spatial, SCARA.
 - Autosave in `localStorage` and JSON export/import of the project.
 
